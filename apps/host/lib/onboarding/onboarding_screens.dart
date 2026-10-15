@@ -1,0 +1,422 @@
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+import 'package:urbanbnb_core/urbanbnb_core.dart';
+
+/// Signed in, but not a host yet: the application form.
+class ApplyScreen extends StatefulWidget {
+  const ApplyScreen({super.key});
+
+  @override
+  State<ApplyScreen> createState() => _ApplyScreenState();
+}
+
+class _ApplyScreenState extends State<ApplyScreen> {
+  final _name = TextEditingController();
+  final _bio = TextEditingController();
+  final _gstin = TextEditingController();
+  ApiException? _error;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.read<Session>();
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Become a host'),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await SocialAuth.signOut();
+              await session.logout();
+            },
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+      body: ListView(padding: const EdgeInsets.all(20), children: [
+        Text('Hi ${session.account?.name.split(' ').first ?? ''}, let\'s set you up',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        const Text('Tell guests who they will be staying with. After this you will upload your ID and add the bank '
+            'account your payouts go to. Our team checks everything, usually within a day.'),
+        const SizedBox(height: 20),
+        TextField(
+          controller: _name,
+          decoration: InputDecoration(
+            labelText: 'Host name guests will see',
+            hintText: 'e.g. Daphi, or Pine Hollow Stays',
+            errorText: _error?.field('display_name'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _bio,
+          minLines: 3,
+          maxLines: 6,
+          decoration: const InputDecoration(labelText: 'About you (optional)', alignLabelWithHint: true),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _gstin,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(
+            labelText: 'GSTIN (optional)',
+            helperText: 'Only if your homestay is GST-registered.',
+            errorText: _error?.field('gstin'),
+          ),
+        ),
+        if (_error != null && _error!.fieldErrors.isEmpty)
+          Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!.message, style: const TextStyle(color: Brand.danger))),
+        const SizedBox(height: 24),
+        BusyButton(
+          label: 'Send application',
+          onPressed: () async {
+            setState(() => _error = null);
+            try {
+              await session.api.post('/customer/host-application', {
+                'display_name': _name.text.trim(),
+                if (_bio.text.trim().isNotEmpty) 'bio': _bio.text.trim(),
+                if (_gstin.text.trim().isNotEmpty) 'gstin': _gstin.text.trim().toUpperCase(),
+              });
+              // The old token only allowed guest actions; get one that includes hosting.
+              await session.refreshToken();
+            } on ApiException catch (e) {
+              setState(() => _error = e);
+            }
+          },
+        ),
+      ]),
+    );
+  }
+}
+
+/// Applied but not yet approved: status, documents and payout account.
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({super.key});
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  final _key = GlobalKey<AsyncViewState<_OnboardingData>>();
+
+  Future<_OnboardingData> _load() async {
+    final api = context.read<Session>().api;
+    final results = await Future.wait([
+      api.get('/host/profile'),
+      api.get('/host/verification'),
+      api.get('/host/payouts/bank-account'),
+    ]);
+    return _OnboardingData(
+      (results[0] as Map).cast<String, dynamic>(),
+      (results[1] as Map).cast<String, dynamic>(),
+      (results[2] as Map).cast<String, dynamic>(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.read<Session>();
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Your host application'),
+        actions: [
+          IconButton(
+            tooltip: 'Help',
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen())),
+            icon: const Icon(Icons.help_outline),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v == 'out') {
+                await SocialAuth.signOut();
+                await session.logout();
+              }
+            },
+            itemBuilder: (_) => const [PopupMenuItem(value: 'out', child: Text('Sign out'))],
+          ),
+        ],
+      ),
+      body: AsyncView<_OnboardingData>(
+        key: _key,
+        load: _load,
+        builder: (context, d, reload) {
+          final status = '${d.profile['status']}';
+          final docs = (d.kyc['documents'] as List).cast<Map>();
+          final payoutState = '${d.payout['verification']}';
+          return RefreshIndicator(
+            onRefresh: () async {
+              await reload();
+              await session.refreshAccount(silent: true);
+            },
+            child: ListView(padding: const EdgeInsets.all(16), children: [
+              Card(
+                color: status == 'rejected' ? const Color(0xFFFDF3F1) : Brand.vaultWash,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(status == 'rejected' ? 'Changes needed' : 'Under review',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                    const SizedBox(height: 6),
+                    Text(status == 'rejected'
+                        ? (d.profile['rejection_reason']?.toString() ?? 'Please check your documents and try again.')
+                        : 'Finish the two steps below. We review applications within a day and email you the result. '
+                            'Pull down to refresh.'),
+                  ]),
+                ),
+              ),
+              const SectionTitle('1. Verify your identity and property', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
+              for (final doc in docs) _DocTile(doc: doc.cast<String, dynamic>(), onChanged: reload),
+              const SectionTitle('2. Where your payouts go', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.account_balance_outlined),
+                  title: Text(d.payout['label']?.toString() ?? 'Add your bank account or UPI'),
+                  subtitle: Text(switch (payoutState) {
+                    'verified' => 'Verified',
+                    'pending' => 'Checking with your bank (₹1 test deposit)…',
+                    'name_mismatch' => 'The account name does not match — our team will review it',
+                    _ => 'Needed before your listing can go live',
+                  }),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    await Navigator.push(context, MaterialPageRoute(builder: (_) => const PayoutAccountScreen()));
+                    reload();
+                  },
+                ),
+              ),
+              const SizedBox(height: 24),
+            ]),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _OnboardingData {
+  _OnboardingData(this.profile, this.kyc, this.payout);
+  final Map<String, dynamic> profile;
+  final Map<String, dynamic> kyc;
+  final Map<String, dynamic> payout;
+}
+
+class _DocTile extends StatelessWidget {
+  const _DocTile({required this.doc, required this.onChanged});
+  final Map<String, dynamic> doc;
+  final Future<void> Function() onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = doc['status']?.toString();
+    final file = doc['document'] is Map ? (doc['document'] as Map).cast<String, dynamic>() : null;
+    final (label, tone) = switch (status) {
+      'verified' || 'approved' => ('Verified', ChipTone.good),
+      'pending' || 'submitted' => ('Uploaded · in review', ChipTone.warn),
+      'rejected' => ('Rejected', ChipTone.bad),
+      _ => (doc['required'] == true ? 'Required' : 'Optional', ChipTone.neutral),
+    };
+
+    Future<void> upload(ImageSource source) async {
+      final api = context.read<Session>().api;
+      final picked = await ImagePicker().pickImage(source: source, imageQuality: 85, maxWidth: 2400);
+      if (picked == null) return;
+      try {
+        await api.upload('/host/verification',
+            fields: {'type': '${doc['type']}'}, files: [UploadFile('document', picked.path, filename: picked.name)]);
+        if (context.mounted) showSnack(context, 'Uploaded. We will check it shortly.');
+        await onChanged();
+      } catch (e) {
+        if (context.mounted) showSnack(context, errorText(e), error: true);
+      }
+    }
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('${doc['label']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+            StatusChip(label, tone: tone),
+          ]),
+          const SizedBox(height: 4),
+          Text('${doc['help'] ?? ''}', style: const TextStyle(color: Brand.muted, fontSize: 13)),
+          if (file?['rejection_reason'] != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('${file!['rejection_reason']}', style: const TextStyle(color: Brand.danger)),
+            ),
+          if (file != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('${file['file_name']}', style: const TextStyle(fontSize: 12, color: Brand.muted)),
+            ),
+          if (status != 'verified' && status != 'approved')
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(spacing: 8, children: [
+                OutlinedButton.icon(
+                  onPressed: () => upload(ImageSource.camera),
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  label: const Text('Take photo'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => upload(ImageSource.gallery),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(file == null ? 'Upload' : 'Replace'),
+                ),
+              ]),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Bank account or UPI for payouts (RazorpayX). Needs the account password.
+class PayoutAccountScreen extends StatefulWidget {
+  const PayoutAccountScreen({super.key});
+
+  @override
+  State<PayoutAccountScreen> createState() => _PayoutAccountScreenState();
+}
+
+class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
+  String _method = 'bank_account';
+  final _holder = TextEditingController();
+  final _ifsc = TextEditingController();
+  final _account = TextEditingController();
+  final _account2 = TextEditingController();
+  final _vpa = TextEditingController();
+  final _password = TextEditingController();
+  ApiException? _error;
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<Session>().api;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Payout account')),
+      body: AsyncView<Map>(
+        load: () async => await api.get('/host/payouts/bank-account') as Map,
+        builder: (context, current, reload) => ListView(padding: const EdgeInsets.all(20), children: [
+          if (current['label'] != null)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.account_balance_rounded, color: Brand.greenDeep),
+                title: Text('${current['label']}'),
+                subtitle: Text('Status: ${current['verification']}'
+                    '${current['payouts_paused_until'] != null ? '\nPayouts paused until ${dateTime(DateTime.parse('${current['payouts_paused_until']}').toLocal())} after a change, for your security.' : ''}'),
+              ),
+            ),
+          const SizedBox(height: 12),
+          Text(current['label'] == null ? 'Add where your money goes' : 'Change payout account',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+          const SizedBox(height: 4),
+          const Text('We send ₹1 to check the account belongs to you. The name must match your PAN.',
+              style: TextStyle(color: Brand.muted)),
+          const SizedBox(height: 12),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'bank_account', label: Text('Bank account'), icon: Icon(Icons.account_balance_outlined)),
+              ButtonSegment(value: 'vpa', label: Text('UPI'), icon: Icon(Icons.qr_code_rounded)),
+            ],
+            selected: {_method},
+            onSelectionChanged: (s) => setState(() => _method = s.first),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _holder,
+            textCapitalization: TextCapitalization.characters,
+            decoration: InputDecoration(labelText: 'Account holder name', errorText: _error?.field('account_holder')),
+          ),
+          const SizedBox(height: 12),
+          if (_method == 'bank_account') ...[
+            TextField(
+              controller: _ifsc,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(labelText: 'IFSC', errorText: _error?.field('ifsc')),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _account,
+              keyboardType: TextInputType.number,
+              obscureText: true,
+              decoration: InputDecoration(labelText: 'Account number', errorText: _error?.field('account_number')),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _account2,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Re-enter account number'),
+            ),
+          ] else
+            TextField(
+              controller: _vpa,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: 'UPI ID', hintText: 'name@bank', errorText: _error?.field('vpa')),
+            ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _password,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: 'Your UrbanBnB password',
+              helperText: 'Required to change where money goes.',
+              errorText: _error?.field('password'),
+            ),
+          ),
+          if (_error != null && _error!.fieldErrors.isEmpty)
+            Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!.message, style: const TextStyle(color: Brand.danger))),
+          const SizedBox(height: 20),
+          BusyButton(
+            label: 'Save and verify',
+            onPressed: () async {
+              setState(() => _error = null);
+              try {
+                await api.post('/host/payouts/bank-account', {
+                  'method': _method,
+                  'account_holder': _holder.text.trim(),
+                  if (_method == 'bank_account') ...{
+                    'ifsc': _ifsc.text.trim().toUpperCase(),
+                    'account_number': _account.text.trim(),
+                    'account_number_confirmation': _account2.text.trim(),
+                  } else
+                    'vpa': _vpa.text.trim(),
+                  'password': _password.text,
+                });
+                if (context.mounted) {
+                  showSnack(context, 'Saved. We are checking it with your bank.');
+                  Navigator.pop(context);
+                }
+              } on ApiException catch (e) {
+                setState(() => _error = e);
+              }
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Identity documents, reachable from the menu after approval too.
+class VerificationScreen extends StatelessWidget {
+  const VerificationScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<Session>().api;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Verification documents')),
+      body: AsyncView<Map>(
+        load: () async => await api.get('/host/verification') as Map,
+        builder: (context, d, reload) => ListView(padding: const EdgeInsets.all(16), children: [
+          for (final doc in (d['documents'] as List).cast<Map>())
+            _DocTile(doc: doc.cast<String, dynamic>(), onChanged: reload),
+        ]),
+      ),
+    );
+  }
+}

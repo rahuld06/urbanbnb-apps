@@ -1,0 +1,27 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Guest app (live server)",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/guest",
+      "program": "lib/main.dart"
+    },
+    {
+      "name": "Host app (live server)",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/host",
+      "program": "lib/main.dart"
+    },
+    {
+      "name": "Guest app (custom API)",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/guest",
+      "program": "lib/main.dart",
+      "args": ["--dart-define=API_BASE=https://urbanbnb.in/api/v1"]
+    }
+  ]
+}

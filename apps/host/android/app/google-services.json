@@ -1,0 +1,126 @@
+{
+  "project_info": {
+    "project_number": "929330607119",
+    "project_id": "urbanbnb-27620",
+    "storage_bucket": "urbanbnb-27620.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:929330607119:android:8a428abdc5587caed91f7a",
+        "android_client_info": {
+          "package_name": "in.urbanbnb.guest"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "929330607119-cscebt080u5a28qmkun9lglnhl93aios.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDx00TPykLQculp36kOs5CCfwKgjklSEEQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "929330607119-cscebt080u5a28qmkun9lglnhl93aios.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "929330607119-80g9eh531v77ta4v7jpdaha4jrqb7ij4.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "in.urbanbnb.guest"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:929330607119:android:63bf47b87bb8cebad91f7a",
+        "android_client_info": {
+          "package_name": "in.urbanbnb.host"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "929330607119-cscebt080u5a28qmkun9lglnhl93aios.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDx00TPykLQculp36kOs5CCfwKgjklSEEQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "929330607119-cscebt080u5a28qmkun9lglnhl93aios.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "929330607119-80g9eh531v77ta4v7jpdaha4jrqb7ij4.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "in.urbanbnb.guest"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:929330607119:android:a6fb0955ee375735d91f7a",
+        "android_client_info": {
+          "package_name": "in.urbanbnb.urbanbnb_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "929330607119-i7gfjc8133onufcfbfu9g482m0jmt9mm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "in.urbanbnb.urbanbnb_app",
+            "certificate_hash": "b8ec3d96dfa3429474a5d0e81cc4e7623ab5381f"
+          }
+        },
+        {
+          "client_id": "929330607119-cscebt080u5a28qmkun9lglnhl93aios.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDx00TPykLQculp36kOs5CCfwKgjklSEEQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "929330607119-cscebt080u5a28qmkun9lglnhl93aios.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "929330607119-80g9eh531v77ta4v7jpdaha4jrqb7ij4.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "in.urbanbnb.guest"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

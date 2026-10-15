@@ -1,0 +1,128 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../api/api_client.dart';
+import '../models/models.dart';
+
+/// Who is signed in, their token, and the shared pick-lists (meta).
+/// One instance per app, provided at the root.
+class Session extends ChangeNotifier {
+  Session({required this.appName, ApiClient? api}) : api = api ?? ApiClient() {
+    this.api.onUnauthorized = _handleUnauthorized;
+  }
+
+  /// Shown to the server as the device name, e.g. "UrbanBnB Host · android".
+  final String appName;
+  final ApiClient api;
+  final _storage = const FlutterSecureStorage();
+  static const _tokenKey = 'urbanbnb_token';
+
+  Account? account;
+  Meta? meta;
+  bool ready = false;
+
+  bool get signedIn => api.token != null && account != null;
+
+  String get _device => '$appName · ${Platform.operatingSystem}';
+
+  /// Restores a saved token and loads meta. Never throws.
+  Future<void> start() async {
+    try {
+      api.token = await _storage.read(key: _tokenKey);
+    } catch (_) {
+      api.token = null;
+    }
+    await Future.wait([loadMeta(), if (api.token != null) refreshAccount(silent: true)]);
+    ready = true;
+    notifyListeners();
+  }
+
+  Future<void> loadMeta() async {
+    try {
+      meta = Meta((await api.get('/meta') as Map).cast<String, dynamic>());
+    } catch (_) {
+      meta ??= Meta(const {});
+    }
+    notifyListeners();
+  }
+
+  Future<void> refreshAccount({bool silent = false}) async {
+    try {
+      account = Account((await api.get('/account') as Map).cast<String, dynamic>());
+    } on ApiException catch (e) {
+      if (e.isUnauthorized) {
+        await _clear();
+      } else if (!silent) {
+        rethrow;
+      }
+    } catch (_) {
+      if (!silent) rethrow;
+    }
+    notifyListeners();
+  }
+
+  Future<void> login(String email, String password) async {
+    final res = await api.post('/auth/login', {'email': email.trim(), 'password': password, 'device_name': _device});
+    await _accept(res);
+  }
+
+  Future<void> register({required String name, required String email, required String password, String? phone}) async {
+    final res = await api.post('/auth/register', {
+      'name': name.trim(),
+      'email': email.trim(),
+      'password': password,
+      if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+      'device_name': _device,
+    });
+    await _accept(res);
+  }
+
+  /// Google or phone sign-in: Firebase proves identity, the server issues our token.
+  Future<Map<String, dynamic>> signInWithFirebaseToken(String idToken) async {
+    final res = (await api.post('/auth/firebase', {'id_token': idToken, 'device_name': _device}) as Map)
+        .cast<String, dynamic>();
+    await _accept(res);
+    return res;
+  }
+
+  Future<void> forgotPassword(String email) => api.post('/auth/forgot-password', {'email': email.trim()});
+
+  /// New token with the current role's abilities (after becoming a host).
+  Future<void> refreshToken() async {
+    final res = await api.post('/auth/refresh');
+    await _accept(res);
+  }
+
+  Future<void> logout() async {
+    try {
+      await api.post('/auth/logout');
+    } catch (_) {}
+    await _clear();
+    notifyListeners();
+  }
+
+  Future<void> _accept(dynamic res) async {
+    final token = (res as Map)['token']?.toString();
+    if (token == null) throw ApiException('Sign-in failed. Please try again.');
+    api.token = token;
+    try {
+      await _storage.write(key: _tokenKey, value: token);
+    } catch (_) {}
+    await refreshAccount();
+  }
+
+  Future<void> _clear() async {
+    api.token = null;
+    account = null;
+    try {
+      await _storage.delete(key: _tokenKey);
+    } catch (_) {}
+  }
+
+  void _handleUnauthorized() {
+    if (api.token == null) return;
+    _clear().then((_) => notifyListeners());
+  }
+}

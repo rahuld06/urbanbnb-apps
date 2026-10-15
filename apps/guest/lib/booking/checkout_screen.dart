@@ -1,0 +1,278 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
+import 'package:urbanbnb_core/urbanbnb_core.dart';
+
+import '../trips/trip_screen.dart';
+
+/// Confirm and pay. Creates the booking, opens Razorpay, then verifies the
+/// payment with the server. Money is only authorised here; it is captured
+/// into escrow when the host accepts.
+class CheckoutScreen extends StatefulWidget {
+  const CheckoutScreen({
+    super.key,
+    required this.listing,
+    required this.dates,
+    required this.adults,
+    this.children = 0,
+    this.infants = 0,
+    this.pets = 0,
+  });
+  final Listing listing;
+  final DateTimeRange dates;
+  final int adults;
+  final int children;
+  final int infants;
+  final int pets;
+
+  int get totalGuests => adults + children;
+
+  String get guestSummary {
+    final parts = <String>[];
+    parts.add(plural(totalGuests, 'guest'));
+    if (infants > 0) parts.add(plural(infants, 'infant'));
+    if (pets > 0) parts.add(plural(pets, 'pet'));
+    return parts.join(', ');
+  }
+
+  @override
+  State<CheckoutScreen> createState() => _CheckoutScreenState();
+}
+
+class _CheckoutScreenState extends State<CheckoutScreen> {
+  final _razorpay = Razorpay();
+  Quote? _quote;
+  Object? _error;
+  Booking? _booking;
+  bool _paying = false;
+
+  ApiClient get _api => context.read<Session>().api;
+
+  @override
+  void initState() {
+    super.initState();
+    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _onSuccess);
+    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _onError);
+    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, (_) {});
+    _loadQuote();
+  }
+
+  @override
+  void dispose() {
+    _razorpay.clear();
+    super.dispose();
+  }
+
+  Future<void> _loadQuote() async {
+    try {
+      final res = await _api.get('/listings/${widget.listing.id}/quote',
+          query: {
+            'check_in': ymd(widget.dates.start),
+            'check_out': ymd(widget.dates.end)
+          });
+      setState(() => _quote = Quote((res as Map).cast<String, dynamic>()));
+    } catch (e) {
+      setState(() => _error = e);
+    }
+  }
+
+  Future<void> _pay() async {
+    setState(() => _paying = true);
+    try {
+      final res = (await _api.post('/customer/bookings', {
+        'listing_id': widget.listing.id,
+        'check_in': ymd(widget.dates.start),
+        'check_out': ymd(widget.dates.end),
+        'guests': widget.totalGuests,
+        'adults': widget.adults,
+        if (widget.children > 0) 'children': widget.children,
+        if (widget.infants > 0) 'infants': widget.infants,
+        if (widget.pets > 0) 'pets': widget.pets,
+      }) as Map)
+          .cast<String, dynamic>();
+
+      final bookingJson = (res['booking'] as Map).cast<String, dynamic>();
+      _booking = Booking(((bookingJson['data'] ?? bookingJson) as Map)
+          .cast<String, dynamic>());
+      final p = (res['payment'] as Map).cast<String, dynamic>();
+      final account = context.read<Session>().account;
+
+      _razorpay.open({
+        'key': p['key_id'],
+        'order_id': p['order_id'],
+        'amount': p['amount'],
+        'currency': p['currency'] ?? 'INR',
+        'name': p['name'] ?? 'UrbanBnB',
+        'description': p['description'] ?? 'Booking ${_booking!.reference}',
+        'prefill': {
+          ...?(p['prefill'] as Map?)?.cast<String, dynamic>(),
+          if (account != null && !account.needsEmail) 'email': account.email,
+          if (account?.phone != null) 'contact': account!.phone,
+        },
+        'theme': {'color': '#16C047'},
+        'retry': {'enabled': true, 'max_count': 2},
+      });
+    } catch (e) {
+      setState(() => _paying = false);
+      if (mounted) showSnack(context, errorText(e), error: true);
+    }
+  }
+
+  Future<void> _onSuccess(PaymentSuccessResponse r) async {
+    final b = _booking;
+    if (b == null) return;
+    try {
+      final res =
+          (await _api.post('/customer/bookings/${b.reference}/payment/verify', {
+        'razorpay_payment_id': r.paymentId,
+        'razorpay_order_id': r.orderId,
+        'razorpay_signature': r.signature,
+      }) as Map)
+              .cast<String, dynamic>();
+      final bj = (res['booking'] as Map).cast<String, dynamic>();
+      _booking = Booking(((bj['data'] ?? bj) as Map).cast<String, dynamic>());
+    } catch (_) {
+      // The webhook confirms the payment too; the trip screen will catch up.
+    }
+    if (!mounted) return;
+    setState(() => _paying = false);
+    Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+            builder: (_) => BookingDoneScreen(reference: b.reference)));
+  }
+
+  void _onError(PaymentFailureResponse r) {
+    setState(() => _paying = false);
+    final cancelled = r.code == Razorpay.PAYMENT_CANCELLED;
+    showSnack(
+        context,
+        cancelled
+            ? 'Payment cancelled. Your dates are held for a few minutes if you want to try again.'
+            : (r.message ?? 'Payment failed.'),
+        error: !cancelled);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.listing;
+    final q = _quote;
+    return Scaffold(
+      appBar: AppBar(
+          title: Text(l.instantBook ? 'Confirm and pay' : 'Request to book')),
+      body: _error != null
+          ? ErrorRetry(message: errorText(_error!), onRetry: _loadQuote)
+          : q == null
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(padding: const EdgeInsets.all(16), children: [
+                  Row(children: [
+                    SizedBox(
+                        width: 96, height: 76, child: NetPhoto(l.coverUrl)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(l.title,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800)),
+                            Text(l.area,
+                                style: const TextStyle(color: Brand.muted)),
+                            if (l.ratingCount > 0)
+                              Row(children: [
+                                const Icon(Icons.star_rounded,
+                                    size: 16, color: Brand.gold),
+                                Text(
+                                    ' ${l.ratingAvg.toStringAsFixed(2)} (${l.ratingCount})'),
+                              ]),
+                          ]),
+                    ),
+                  ]),
+                  const Divider(height: 32),
+                  const Text('Your trip',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                  const SizedBox(height: 8),
+                  InfoRow(
+                      'Dates', dateRange(widget.dates.start, widget.dates.end)),
+                  InfoRow('Guests', widget.guestSummary),
+                  const Divider(height: 32),
+                  const Text('Price details',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                  const SizedBox(height: 8),
+                  InfoRow(
+                      '${money(q.nightlyRateMinor)} × ${plural(q.nights, 'night')}',
+                      money(q.subtotalMinor)),
+                  if (q.cleaningFeeMinor > 0)
+                    InfoRow('Cleaning fee', money(q.cleaningFeeMinor)),
+                  InfoRow('UrbanBnB service fee', money(q.serviceFeeMinor)),
+                  const Divider(),
+                  InfoRow('Total (INR)', money(q.totalMinor), bold: true),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                        color: Brand.wash,
+                        borderRadius: BorderRadius.circular(14)),
+                    child: Text(
+                      l.instantBook
+                          ? 'Your payment is held by UrbanBnB, not the host, and released to them 24 hours after you check in.'
+                          : 'You will not be charged yet. We hold the amount on your card or UPI while ${l.hostName} '
+                              'reviews your request (usually within 24 hours). If they decline, the hold is released.',
+                      style: const TextStyle(color: Brand.forest),
+                    ),
+                  ),
+                  if (!q.available)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Text('These dates are no longer available.',
+                          style: TextStyle(color: Brand.danger)),
+                    ),
+                  const SizedBox(height: 24),
+                  BusyButton(
+                    label: _paying
+                        ? 'Opening payment…'
+                        : 'Pay ${money(q.totalMinor)}',
+                    icon: Icons.lock_outline_rounded,
+                    onPressed: (_paying || !q.available) ? null : _pay,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                      'Payments are processed securely by Razorpay. Cards, UPI and net banking accepted.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Brand.muted, fontSize: 12)),
+                ]),
+    );
+  }
+}
+
+class BookingDoneScreen extends StatelessWidget {
+  const BookingDoneScreen({super.key, required this.reference});
+  final String reference;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(automaticallyImplyLeading: false),
+        body: EmptyState(
+          icon: Icons.celebration_outlined,
+          title: 'Booking sent',
+          message:
+              'Reference $reference. We will let you know as soon as your host responds. '
+              'You can message them from your trip.',
+          action: Column(children: [
+            FilledButton(
+              onPressed: () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => TripScreen(reference: reference))),
+              child: const Text('View trip'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
+              child: const Text('Back to exploring'),
+            ),
+          ]),
+        ),
+      );
+}
