@@ -2,6 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'push.dart';
+
 /// Google and phone sign-in through Firebase. Optional: if the app was built
 /// without Firebase configured (no `flutterfire configure` yet), [available]
 /// is false and the sign-in screens simply hide these buttons.
@@ -17,6 +19,7 @@ class SocialAuth {
       if (o == null) return;
       await Firebase.initializeApp(options: o);
       available = true;
+      PushNotifications.init();
     } catch (_) {
       available = false;
     }
