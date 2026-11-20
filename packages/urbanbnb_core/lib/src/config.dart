@@ -10,4 +10,14 @@ class AppConfig {
   }
 
   static const String supportEmailFallback = 'help@urbanbnb.in';
+
+  /// Firebase project urbanbnb-27620 → Google Cloud → "Web client (auto created
+  /// by Google Service)". Google sign-in on Android needs it to return an ID
+  /// token for Firebase; it is public, not a secret. Passed explicitly because
+  /// the google-services Gradle plugin does not always generate
+  /// default_web_client_id with newer Android Gradle Plugin versions.
+  static const String googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+    defaultValue: '929330607119-cscebt080u5a28qmkun9lglnhl93aios.apps.googleusercontent.com',
+  );
 }

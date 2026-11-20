@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../api/api_client.dart';
+import '../config.dart';
 import 'push.dart';
 
 /// Google and phone sign-in through Firebase. Optional: if the app was built
@@ -19,7 +20,12 @@ class SocialAuth {
 
   static bool available = false;
 
-  static final GoogleSignIn _google = GoogleSignIn(scopes: const ['email']);
+  // On iOS the client ID comes from firebase_options / Info.plist; serverClientId
+  // is what makes Android return an ID token for Firebase.
+  static final GoogleSignIn _google = GoogleSignIn(
+    scopes: const ['email'],
+    serverClientId: AppConfig.googleWebClientId,
+  );
 
   /// Call once at start-up with the options from lib/firebase_options.dart.
   static Future<void> init(FirebaseOptions? Function() options) async {
