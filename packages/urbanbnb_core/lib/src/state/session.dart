@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../api/api_client.dart';
 import '../models/models.dart';
 import 'push.dart';
+import 'social_auth.dart';
 
 /// Who is signed in, their token, and the shared pick-lists (meta).
 /// One instance per app, provided at the root.
@@ -104,6 +105,7 @@ class Session extends ChangeNotifier {
     try {
       await api.post('/auth/logout');
     } catch (_) {}
+    await SocialAuth.signOut(); // so the next Google sign-in offers the account picker again
     await _clear();
     notifyListeners();
   }

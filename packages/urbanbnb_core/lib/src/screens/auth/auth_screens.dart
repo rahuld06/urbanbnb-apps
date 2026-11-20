@@ -303,32 +303,63 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
   final _phone = TextEditingController(text: '+91');
   final _code = TextEditingController();
   String? _verificationId;
+  int? _resendToken;
   bool _sending = false;
+  bool _finishing = false;
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  /// "98765 43210" or "098765..." becomes "+919876543210"; a full +CC number is kept.
+  String _normalised() {
+    var n = _phone.text.replaceAll(RegExp(r'[\s\-()]'), '');
+    if (n.startsWith('00')) n = '+${n.substring(2)}';
+    if (!n.startsWith('+')) {
+      n = n.replaceFirst(RegExp(r'^0+'), '');
+      if (n.length == 10) n = '+91$n';
+    }
+    return n;
+  }
 
   Future<void> _finish(String idToken) async {
+    if (_finishing) return; // auto-read and typed code can both arrive
+    _finishing = true;
     try {
       await context.read<Session>().signInWithFirebaseToken(idToken);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
+      _finishing = false;
       if (mounted) showSnack(context, errorText(e), error: true);
     }
   }
 
-  Future<void> _send() async {
-    final number = _phone.text.replaceAll(' ', '');
+  Future<void> _send({bool resend = false}) async {
+    final number = _normalised();
     if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(number)) {
       showSnack(context, 'Enter the number with country code, e.g. +919876543210', error: true);
       return;
     }
+    _phone.text = number;
     setState(() => _sending = true);
     await SocialAuth.startPhone(
       phoneNumber: number,
-      onCodeSent: (id) => setState(() {
-        _verificationId = id;
-        _sending = false;
-      }),
+      resendToken: resend ? _resendToken : null,
+      onCodeSent: (id, token) {
+        if (!mounted) return;
+        setState(() {
+          _verificationId = id;
+          _resendToken = token;
+          _sending = false;
+        });
+        if (resend) showSnack(context, 'A new code is on its way.');
+      },
       onAutoVerified: _finish,
       onError: (m) {
+        if (!mounted) return;
         setState(() => _sending = false);
         showSnack(context, m, error: true);
       },
@@ -363,15 +394,26 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
           BusyButton(
             label: 'Verify and continue',
             onPressed: () async {
+              if (_code.text.trim().length != 6) {
+                showSnack(context, 'Enter the 6-digit code from the SMS.', error: true);
+                return;
+              }
               try {
                 final token = await SocialAuth.confirmSmsCode(_verificationId!, _code.text);
                 if (token != null) await _finish(token);
               } catch (e) {
-                if (context.mounted) showSnack(context, 'That code did not work. Check it and try again.', error: true);
+                if (context.mounted) showSnack(context, errorText(e), error: true);
               }
             },
           ),
-          TextButton(onPressed: () => setState(() => _verificationId = null), child: const Text('Use a different number')),
+          Row(children: [
+            TextButton(
+              onPressed: _sending ? null : () => _send(resend: true),
+              child: Text(_sending ? 'Sending…' : 'Resend code'),
+            ),
+            const Spacer(),
+            TextButton(onPressed: () => setState(() => _verificationId = null), child: const Text('Use a different number')),
+          ]),
         ],
       ]),
     );

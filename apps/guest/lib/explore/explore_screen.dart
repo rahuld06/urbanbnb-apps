@@ -3,56 +3,12 @@ import 'package:provider/provider.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
 
 import '../state/wishlist.dart';
+import 'filters_sheet.dart';
 import 'listing_screen.dart';
+import 'map_screen.dart';
+import 'search_query.dart';
 
-/// The search the guest is running.
-class SearchQuery {
-  String? city;
-  String? category;
-  DateTimeRange? dates;
-  int adults = 0;
-  int children = 0;
-  int infants = 0;
-  int pets = 0;
-  bool instantBook = false;
-  int? maxPriceMinor;
-
-  int get totalGuests => adults + children;
-
-  Map<String, dynamic> toQuery() => {
-        'city': city,
-        'category': category,
-        if (adults > 0) 'adults': adults,
-        if (children > 0) 'children': children,
-        if (infants > 0) 'infants': infants,
-        if (pets > 0) 'pets': pets,
-        if (dates != null) 'check_in': ymd(dates!.start),
-        if (dates != null) 'check_out': ymd(dates!.end),
-        if (instantBook) 'instant_book': 1,
-        'max_price_minor': maxPriceMinor,
-      };
-
-  String get _guestSummary {
-    if (adults == 0 && children == 0 && infants == 0 && pets == 0) {
-      return 'Add guests';
-    }
-    final parts = <String>[];
-    final people = adults + children;
-    if (people > 0) parts.add(plural(people, 'guest'));
-    if (infants > 0) parts.add(plural(infants, 'infant'));
-    if (pets > 0) parts.add(plural(pets, 'pet'));
-    return parts.join(', ');
-  }
-
-  String get summary {
-    final parts = [
-      city ?? 'Anywhere',
-      dates != null ? dateRange(dates!.start, dates!.end) : 'Any week',
-      _guestSummary,
-    ];
-    return parts.join(' · ');
-  }
-}
+export 'search_query.dart' show SearchQuery;
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -127,12 +83,34 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (changed == true) _refresh();
   }
 
+  Future<void> _openFilters() async {
+    if (await showFiltersSheet(context, _q)) _refresh();
+  }
+
+  /// Map search, open to signed-out guests as on the website.
+  Future<void> _openMap() async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => MapScreen(query: _q)),
+    );
+    if (changed == true) _refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final meta = context.watch<Session>().meta;
     final categories = meta?.categories ?? const <Option>[];
 
     return Scaffold(
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'explore-map',
+        onPressed: _openMap,
+        backgroundColor: Brand.ink,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.map_outlined),
+        label: const Text('Map'),
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refresh,
@@ -140,42 +118,48 @@ class _ExploreScreenState extends State<ExploreScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Material(
-                  elevation: 3,
-                  shadowColor: Colors.black26,
-                  borderRadius: BorderRadius.circular(999),
-                  color: Theme.of(context).cardTheme.color,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: _openSearch,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 10, 18, 10),
-                      child: Row(children: [
-                        const CircleAvatar(
-                          backgroundColor: Brand.green,
-                          child:
-                              Icon(Icons.search_rounded, color: Brand.onGreen),
+                child: Row(children: [
+                  Expanded(
+                    child: Material(
+                      elevation: 3,
+                      shadowColor: Colors.black26,
+                      borderRadius: BorderRadius.circular(999),
+                      color: Theme.of(context).cardTheme.color,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: _openSearch,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 10, 18, 10),
+                          child: Row(children: [
+                            const CircleAvatar(
+                              backgroundColor: Brand.green,
+                              child: Icon(Icons.search_rounded,
+                                  color: Brand.onGreen),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Where to?',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800)),
+                                    Text(_q.summary,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            color: Brand.muted, fontSize: 13)),
+                                  ]),
+                            ),
+                          ]),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Where to?',
-                                    style:
-                                        TextStyle(fontWeight: FontWeight.w800)),
-                                Text(_q.summary,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        color: Brand.muted, fontSize: 13)),
-                              ]),
-                        ),
-                        const Icon(Icons.tune_rounded, color: Brand.muted),
-                      ]),
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  FiltersButton(
+                      count: _q.activeFilters, onPressed: _openFilters),
+                ]),
               ),
             ),
             SliverToBoxAdapter(
@@ -217,16 +201,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       'Try different dates, fewer guests, or clear the filters.',
                   action: OutlinedButton(
                     onPressed: () {
-                      _q
-                        ..city = null
-                        ..category = null
-                        ..dates = null
-                        ..adults = 0
-                        ..children = 0
-                        ..infants = 0
-                        ..pets = 0
-                        ..instantBook = false
-                        ..maxPriceMinor = null;
+                      _q.clearAll();
                       _refresh();
                     },
                     child: const Text('Show all stays'),
@@ -235,7 +210,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                // Bottom room so the Map button never covers the last card.
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                 sliver: SliverList.separated(
                   itemCount: _items.length + (_hasMore ? 1 : 0),
                   separatorBuilder: (_, __) => const SizedBox(height: 20),
@@ -365,15 +341,19 @@ class _SearchSheet extends StatefulWidget {
 }
 
 class _SearchSheetState extends State<_SearchSheet> {
+  late final _text = TextEditingController(text: widget.query.text ?? '');
   late String? _city = widget.query.city;
   late DateTimeRange? _dates = widget.query.dates;
   late int _adults = widget.query.adults;
   late int _children = widget.query.children;
   late int _infants = widget.query.infants;
   late int _pets = widget.query.pets;
-  late bool _instant = widget.query.instantBook;
-  late final _maxPrice =
-      TextEditingController(text: fromMinor(widget.query.maxPriceMinor));
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -396,6 +376,17 @@ class _SearchSheetState extends State<_SearchSheet> {
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close)),
             ]),
+            const SizedBox(height: 12),
+            // Same free-text search as the website's search bar ("q").
+            TextField(
+              controller: _text,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
+                labelText: 'Search',
+                hintText: 'Area, landmark or stay name',
+                prefixIcon: Icon(Icons.search_rounded),
+              ),
+            ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String?>(
               initialValue: _city,
@@ -470,35 +461,21 @@ class _SearchSheetState extends State<_SearchSheet> {
               min: 0,
               onChanged: (v) => setState(() => _pets = v),
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _maxPrice,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                  labelText: 'Max price per night (₹)', hintText: 'No limit'),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Instant book only'),
-              subtitle: const Text(
-                  'Confirmed straight away, no waiting for the host'),
-              value: _instant,
-              onChanged: (v) => setState(() => _instant = v),
-            ),
+            const SizedBox(height: 4),
+            const Text('Price, rooms, amenities and more are under Filters.',
+                style: TextStyle(color: Brand.muted, fontSize: 12)),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: () {
+                final text = _text.text.trim();
                 widget.query
+                  ..text = text.isEmpty ? null : text
                   ..city = _city
                   ..dates = _dates
                   ..adults = _adults
                   ..children = _children
                   ..infants = _infants
-                  ..pets = _pets
-                  ..instantBook = _instant
-                  ..maxPriceMinor = _maxPrice.text.trim().isEmpty
-                      ? null
-                      : toMinor(_maxPrice.text);
+                  ..pets = _pets;
                 Navigator.pop(context, true);
               },
               icon: const Icon(Icons.search_rounded),
@@ -529,7 +506,8 @@ class _GuestRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
             Text(sub, style: const TextStyle(color: Brand.muted, fontSize: 12)),
           ]),

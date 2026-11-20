@@ -54,6 +54,9 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      - name: Test
+        run: flutter test
+
       - name: Set up release signing (if the secrets exist)
         env:
           APP: ${{ matrix.app }}
@@ -73,7 +76,7 @@ jobs:
           KEY_ALIAS=$(printenv "${P}_KEY_ALIAS" || true)
           KEY_PASSWORD=$(printenv "${P}_KEY_PASSWORD" || true)
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning::No ${{ matrix.app }} keystore secret: this APK is signed with a debug key and cannot update an installed release build."
+            echo "::warning::No ${{ matrix.app }} keystore secret: this APK is signed with a throwaway debug key that changes on every run. It cannot update an installed release build, and Google/phone sign-in will not work in it (its SHA fingerprint is not registered in Firebase)."
             exit 0
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
@@ -87,6 +90,21 @@ jobs:
 
       - name: Build APK
         run: flutter build apk --release --build-number=${{ github.run_number }}
+
+      # Google and phone sign-in only work when these fingerprints are added to
+      # Firebase -> Project settings -> the Android app for this package.
+      - name: Show signing fingerprints (add these to Firebase)
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          CERTS=$("$BT/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -E 'SHA-1|SHA-256')
+          echo "$CERTS"
+          {
+            echo "### ${{ matrix.app }} APK signing certificate"
+            echo "Add both to Firebase → Project settings → Android app \`in.urbanbnb.${{ matrix.app }}\` → *Add fingerprint*."
+            echo '```'
+            echo "$CERTS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Name the APK
         run: |
