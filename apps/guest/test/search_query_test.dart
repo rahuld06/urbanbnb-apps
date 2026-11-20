@@ -47,7 +47,7 @@ void main() {
     expect(list['instant_book'], 1);
     expect(list['rating_min'], 4.5);
     expect(list['sort'], 'price_low');
-    expect(q.activeFilters, 7);
+    expect(q.activeFilters, 8); // price, bedrooms, beds, bathrooms, amenities, instant, rating, sort
 
     // The map takes the same filters but has no sort order.
     expect(q.toQuery(forMap: true).containsKey('sort'), isFalse);
