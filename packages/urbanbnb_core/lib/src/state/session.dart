@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../api/api_client.dart';
 import '../models/models.dart';
+import 'push.dart';
+import 'social_auth.dart';
 
 /// Who is signed in, their token, and the shared pick-lists (meta).
 /// One instance per app, provided at the root.
@@ -37,6 +40,7 @@ class Session extends ChangeNotifier {
     await Future.wait([loadMeta(), if (api.token != null) refreshAccount(silent: true)]);
     ready = true;
     notifyListeners();
+    if (signedIn) unawaited(PushNotifications.register(api));
   }
 
   Future<void> loadMeta() async {
@@ -96,9 +100,12 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    // Stop alerts to this phone while the API token still works.
+    await PushNotifications.unregister(api);
     try {
       await api.post('/auth/logout');
     } catch (_) {}
+    await SocialAuth.signOut(); // so the next Google sign-in offers the account picker again
     await _clear();
     notifyListeners();
   }
@@ -111,6 +118,8 @@ class Session extends ChangeNotifier {
       await _storage.write(key: _tokenKey, value: token);
     } catch (_) {}
     await refreshAccount();
+    // Fire and forget: the permission prompt must never hold up sign-in.
+    unawaited(PushNotifications.register(api));
   }
 
   Future<void> _clear() async {
