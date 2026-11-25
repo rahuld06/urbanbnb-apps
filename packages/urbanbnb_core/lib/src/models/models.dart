@@ -179,6 +179,12 @@ class Booking {
   int get cleaningFeeMinor => _int(raw['cleaning_fee_minor']);
   int get serviceFeeMinor => _int(raw['service_fee_minor']);
   int get totalMinor => _int(raw['total_minor']);
+  int get extraGuestFeeMinor => _int(raw['extra_guest_fee_minor']);
+  int get securityDepositMinor => _int(raw['security_deposit_minor']);
+  /// GST added on top (0 unless UrbanBnB has switched GST-on-top on).
+  int get feeGstMinor => _int(raw['fee_gst_minor']);
+  int get roomGstMinor => _int(raw['room_gst_minor']);
+  int get roomGstRateBps => _int(raw['room_gst_rate_bps']);
   DateTime? get hostResponseDueAt => _date(raw['host_response_due_at']);
   DateTime? get checkedInAt => _date(raw['checked_in_at']);
   String? get cancellationReason => _str(raw['cancellation_reason']);
@@ -213,6 +219,12 @@ class Quote {
   int get cleaningFeeMinor => _int(raw['cleaning_fee_minor']);
   int get serviceFeeMinor =>
       _int(raw['guest_service_fee_minor'] ?? raw['service_fee_minor']);
+  int get extraGuestFeeMinor => _int(raw['extra_guest_fee_minor']);
+  int get securityDepositMinor => _int(raw['security_deposit_minor']);
+  /// GST added on top (0 unless UrbanBnB has switched GST-on-top on).
+  int get feeGstMinor => _int(raw['fee_gst_minor']);
+  int get roomGstMinor => _int(raw['room_gst_minor']);
+  int get roomGstRateBps => _int(raw['room_gst_rate_bps']);
   int get nightlyRateMinor => _int(raw['nightly_rate_minor']);
 }
 
