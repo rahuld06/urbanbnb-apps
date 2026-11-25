@@ -76,3 +76,9 @@ String listingStatusLabel(String? s) => switch (s) {
       'archived' => 'Archived',
       _ => s ?? '',
     };
+
+/// 500 → "5", 1250 → "12.5" (basis points as a percentage, no trailing zeros).
+String percentFromBps(int bps) {
+  final s = (bps / 100).toStringAsFixed(2);
+  return s.replaceFirst(RegExp(r'\.?0+$'), '');
+}

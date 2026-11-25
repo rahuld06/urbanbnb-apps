@@ -112,8 +112,13 @@ class _TripScreenState extends State<TripScreen> {
                 InfoRow('Area', l.area),
               const Divider(height: 28),
               InfoRow('${money(b.nightlyRateMinor)} × ${plural(b.nights, 'night')}', money(b.subtotalMinor)),
+              if (b.extraGuestFeeMinor > 0) InfoRow('Extra guests', money(b.extraGuestFeeMinor)),
               if (b.cleaningFeeMinor > 0) InfoRow('Cleaning fee', money(b.cleaningFeeMinor)),
               InfoRow('Service fee', money(b.serviceFeeMinor)),
+              if (b.feeGstMinor > 0) InfoRow('GST on service fee', money(b.feeGstMinor)),
+              if (b.roomGstMinor > 0)
+                InfoRow('GST on stay (${percentFromBps(b.roomGstRateBps)}%)', money(b.roomGstMinor)),
+              if (b.securityDepositMinor > 0) InfoRow('Refundable security deposit', money(b.securityDepositMinor)),
               InfoRow('Total', money(b.totalMinor), bold: true),
               if (escrow != null) InfoRow('Payment', escrowStatusLabel(escrow.status)),
               const SizedBox(height: 20),

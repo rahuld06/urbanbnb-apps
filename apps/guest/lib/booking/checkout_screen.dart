@@ -204,9 +204,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   InfoRow(
                       '${money(q.nightlyRateMinor)} × ${plural(q.nights, 'night')}',
                       money(q.subtotalMinor)),
+                  if (q.extraGuestFeeMinor > 0)
+                    InfoRow('Extra guests', money(q.extraGuestFeeMinor)),
                   if (q.cleaningFeeMinor > 0)
                     InfoRow('Cleaning fee', money(q.cleaningFeeMinor)),
                   InfoRow('UrbanBnB service fee', money(q.serviceFeeMinor)),
+                  if (q.feeGstMinor > 0)
+                    InfoRow('GST on service fee', money(q.feeGstMinor)),
+                  if (q.roomGstMinor > 0)
+                    InfoRow('GST on stay (${percentFromBps(q.roomGstRateBps)}%)',
+                        money(q.roomGstMinor)),
+                  if (q.securityDepositMinor > 0)
+                    InfoRow('Refundable security deposit',
+                        money(q.securityDepositMinor)),
                   const Divider(),
                   InfoRow('Total (INR)', money(q.totalMinor), bold: true),
                   const SizedBox(height: 16),
