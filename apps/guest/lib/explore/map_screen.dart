@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
@@ -45,11 +47,18 @@ class MapScreen extends StatefulWidget {
   State<MapScreen> createState() => _MapScreenState();
 }
 
+/// Google Maps when the app is built with a Maps key (--dart-define=GOOGLE_MAPS=true,
+/// set by CI when the GOOGLE_MAPS_ANDROID_KEY secret exists); OpenStreetMap otherwise.
+const bool useGoogleMaps = bool.fromEnvironment('GOOGLE_MAPS');
+
 class _MapScreenState extends State<MapScreen> {
   // North-east India, the website's starting view.
   static const _start = LatLng(25.5, 91.9);
 
   final _map = MapController();
+  gm.GoogleMapController? _gmap;
+  final Map<String, gm.BitmapDescriptor> _icons =
+      {}; // price tag images, by label and state
   Timer? _debounce;
   List<MapPin> _pins = const [];
   MapPin? _selected;
@@ -62,8 +71,80 @@ class _MapScreenState extends State<MapScreen> {
   void dispose() {
     _debounce?.cancel();
     _map.dispose();
+    _gmap?.dispose();
     super.dispose();
   }
+
+  /// south, west, north, east of the area on screen.
+  Future<List<double>?> _visibleBounds() async {
+    if (useGoogleMaps) {
+      final r = await _gmap?.getVisibleRegion();
+      if (r == null) return null;
+      return [
+        r.southwest.latitude,
+        r.southwest.longitude,
+        r.northeast.latitude,
+        r.northeast.longitude
+      ];
+    }
+    final b = _map.camera.visibleBounds;
+    return [b.south, b.west, b.north, b.east];
+  }
+
+  /// A white (or dark when selected) rounded price tag, drawn once per label.
+  Future<gm.BitmapDescriptor> _priceIcon(String label, bool selected) async {
+    final key = '$label|$selected';
+    final cached = _icons[key];
+    if (cached != null) return cached;
+
+    final dpr = ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
+    final text = TextPainter(
+      text: TextSpan(
+          text: label,
+          style: TextStyle(
+              fontSize: 12 * dpr,
+              fontWeight: FontWeight.w800,
+              color: selected ? Colors.white : Brand.ink)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final w = text.width + 20 * dpr, h = text.height + 12 * dpr;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, w, h), Radius.circular(h / 2));
+    canvas.drawRRect(
+        rect.shift(Offset(0, 1.5 * dpr)), Paint()..color = Colors.black26);
+    canvas.drawRRect(
+        rect, Paint()..color = selected ? Brand.ink : Colors.white);
+    text.paint(canvas, Offset(10 * dpr, 6 * dpr));
+    final image =
+        await recorder.endRecording().toImage(w.ceil(), (h + 2 * dpr).ceil());
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final icon = gm.BitmapDescriptor.bytes(bytes!.buffer.asUint8List(),
+        imagePixelRatio: dpr);
+    return _icons[key] = icon;
+  }
+
+  Future<void> _prepareIcons(List<MapPin> pins) async {
+    if (!useGoogleMaps) return;
+    for (final p in pins) {
+      await _priceIcon(money(p.priceMinor), false);
+      await _priceIcon(money(p.priceMinor), true);
+    }
+  }
+
+  Set<gm.Marker> get _googleMarkers => {
+        for (final p in _pins)
+          gm.Marker(
+            markerId: gm.MarkerId(p.id),
+            position: gm.LatLng(p.lat, p.lng),
+            icon: _icons['${money(p.priceMinor)}|${_selected?.id == p.id}'] ??
+                gm.BitmapDescriptor.defaultMarker,
+            anchor: const Offset(0.5, 0.5),
+            zIndexInt: _selected?.id == p.id ? 2 : 1,
+            onTap: () => setState(() => _selected = p),
+          ),
+      };
 
   void _scheduleLoad() {
     _debounce?.cancel();
@@ -71,10 +152,9 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Future<void> _load() async {
-    final b = _map.camera.visibleBounds;
-    final bounds = [b.south, b.west, b.north, b.east]
-        .map((n) => n.toStringAsFixed(5))
-        .join(',');
+    final b = await _visibleBounds();
+    if (b == null || !mounted) return;
+    final bounds = b.map((n) => n.toStringAsFixed(5)).join(',');
     final id = ++_request;
     setState(() {
       _loading = true;
@@ -88,6 +168,8 @@ class _MapScreenState extends State<MapScreen> {
       final pins = (res['pins'] as List? ?? [])
           .map((e) => MapPin((e as Map).cast<String, dynamic>()))
           .toList();
+      await _prepareIcons(pins);
+      if (!mounted || id != _request) return;
       setState(() {
         _pins = pins;
         if (_selected != null && !pins.any((p) => p.id == _selected!.id)) {
@@ -151,47 +233,66 @@ class _MapScreenState extends State<MapScreen> {
           ],
         ),
         body: Stack(children: [
-          FlutterMap(
-            mapController: _map,
-            options: MapOptions(
-              initialCenter: _start,
-              initialZoom: 7,
-              minZoom: 4,
-              maxZoom: 18,
-              interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
-              onMapReady: _load,
-              onPositionChanged: (_, hasGesture) {
-                if (hasGesture) _scheduleLoad();
+          if (useGoogleMaps)
+            gm.GoogleMap(
+              initialCameraPosition: const gm.CameraPosition(
+                  target: gm.LatLng(25.5, 91.9), zoom: 7),
+              onMapCreated: (c) {
+                _gmap = c;
+                _load();
               },
-              onTap: (_, __) => setState(() => _selected = null),
-            ),
-            children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'in.urbanbnb.guest',
+              onCameraIdle: _scheduleLoad,
+              onTap: (_) => setState(() => _selected = null),
+              markers: _googleMarkers,
+              rotateGesturesEnabled: false,
+              tiltGesturesEnabled: false,
+              mapToolbarEnabled: false,
+              myLocationButtonEnabled: false,
+              zoomControlsEnabled: false,
+              minMaxZoomPreference: const gm.MinMaxZoomPreference(4, 18),
+            )
+          else
+            FlutterMap(
+              mapController: _map,
+              options: MapOptions(
+                initialCenter: _start,
+                initialZoom: 7,
+                minZoom: 4,
                 maxZoom: 18,
+                interactionOptions: const InteractionOptions(
+                    flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+                onMapReady: _load,
+                onPositionChanged: (_, hasGesture) {
+                  if (hasGesture) _scheduleLoad();
+                },
+                onTap: (_, __) => setState(() => _selected = null),
               ),
-              MarkerLayer(markers: [
-                for (final p in _pins)
-                  Marker(
-                    point: LatLng(p.lat, p.lng),
-                    width: 92,
-                    height: 34,
-                    child: _PricePin(
-                      pin: p,
-                      selected: _selected?.id == p.id,
-                      onTap: () => setState(() => _selected = p),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'in.urbanbnb.guest',
+                  maxZoom: 18,
+                ),
+                MarkerLayer(markers: [
+                  for (final p in _pins)
+                    Marker(
+                      point: LatLng(p.lat, p.lng),
+                      width: 92,
+                      height: 34,
+                      child: _PricePin(
+                        pin: p,
+                        selected: _selected?.id == p.id,
+                        onTap: () => setState(() => _selected = p),
+                      ),
                     ),
-                  ),
-              ]),
-              const RichAttributionWidget(
-                attributions: [
-                  TextSourceAttribution('OpenStreetMap contributors')
-                ],
-              ),
-            ],
-          ),
+                ]),
+                const RichAttributionWidget(
+                  attributions: [
+                    TextSourceAttribution('OpenStreetMap contributors')
+                  ],
+                ),
+              ],
+            ),
           Positioned(
             top: 12,
             left: 0,

@@ -102,8 +102,15 @@ jobs:
           } > android/key.properties
           echo "Release signing configured."
 
+      # Google Maps in the guest app when the GOOGLE_MAPS_ANDROID_KEY secret exists
+      # (restricted to the app's package and signing key); OpenStreetMap otherwise.
       - name: Build APK
-        run: flutter build apk --release --build-number=${{ github.run_number }}
+        env:
+          GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
+        run: |
+          MAPS=""
+          if [ -n "$GOOGLE_MAPS_ANDROID_KEY" ]; then MAPS="--dart-define=GOOGLE_MAPS=true"; echo "Google Maps: on"; else echo "Google Maps: off (no GOOGLE_MAPS_ANDROID_KEY secret)"; fi
+          flutter build apk --release --build-number=${{ github.run_number }} $MAPS
 
       # Google and phone sign-in only work when these fingerprints are added to
       # Firebase -> Project settings -> the Android app for this package.
