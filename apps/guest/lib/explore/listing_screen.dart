@@ -615,7 +615,7 @@ class _Protection extends StatelessWidget {
           SizedBox(width: 12),
           Expanded(
             child: Text(
-              'UrbanBnB Protection: your payment is held safely and only reaches the host 24 hours after you check in. '
+              'UrbanBnB Protection: your payment is held safely and only reaches the host 24 hours after you check out. '
               'Cancel before arrival for a full refund, including our fee.',
               style: TextStyle(color: Brand.forest),
             ),
