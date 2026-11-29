@@ -33,6 +33,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Google Maps Android key: from the GOOGLE_MAPS_ANDROID_KEY environment variable (CI secret)
+        // or MAPS_API_KEY in android/local.properties. Empty = the app uses OpenStreetMap instead.
+        val localProps = Properties()
+        rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { localProps.load(it) }
+        manifestPlaceholders["MAPS_API_KEY"] =
+            System.getenv("GOOGLE_MAPS_ANDROID_KEY") ?: localProps.getProperty("MAPS_API_KEY", "")
     }
 
     signingConfigs {
