@@ -227,7 +227,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         borderRadius: BorderRadius.circular(14)),
                     child: Text(
                       l.instantBook
-                          ? 'Your payment is held by UrbanBnB, not the host, and released to them 24 hours after you check in.'
+                          ? 'Your payment is held by UrbanBnB, not the host, and released to them 24 hours after you check out.'
                           : 'You will not be charged yet. We hold the amount on your card or UPI while ${l.hostName} '
                               'reviews your request (usually within 24 hours). If they decline, the hold is released.',
                       style: const TextStyle(color: Brand.forest),
