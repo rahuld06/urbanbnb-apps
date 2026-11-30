@@ -119,8 +119,11 @@ class _TripScreenState extends State<TripScreen> {
               if (b.roomGstMinor > 0)
                 InfoRow('GST on stay (${percentFromBps(b.roomGstRateBps)}%)', money(b.roomGstMinor)),
               if (b.securityDepositMinor > 0) InfoRow('Refundable security deposit', money(b.securityDepositMinor)),
-              InfoRow('Total', money(b.totalMinor), bold: true),
-              if (escrow != null) InfoRow('Payment', escrowStatusLabel(escrow.status)),
+              InfoRow(b.isPaid ? 'Total paid' : 'Total', money(b.totalMinor), bold: true),
+              if (b.paymentStatusLabel.isNotEmpty)
+                InfoRow('Payment', b.paymentStatusLabel)
+              else if (escrow != null)
+                InfoRow('Payment', escrowStatusLabel(escrow.status)),
               const SizedBox(height: 20),
 
               // Actions
@@ -247,7 +250,7 @@ class CheckInCodeScreen extends StatelessWidget {
           const SizedBox(height: 8),
           Text('Booking $reference', textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted)),
           const SizedBox(height: 24),
-          const Text('Opening this screen again makes a new code and the old one stops working.',
+          const Text('This code stays the same for this booking, here and on the website.',
               textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12)),
         ]),
       ),

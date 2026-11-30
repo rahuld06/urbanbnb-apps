@@ -6,6 +6,10 @@
 		<string>Scan guests' check-in codes and photograph your documents.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Choose photos of your place and your ID documents.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Show where a photo you send in chat was taken.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record sound with a short video you send in chat.</string>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
 		<key>CFBundleDevelopmentRegion</key>

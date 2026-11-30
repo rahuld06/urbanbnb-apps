@@ -1,8 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 
+import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../state/session.dart';
 import '../../ui/format.dart';
@@ -170,6 +176,100 @@ class _ThreadScreenState extends State<ThreadScreen> {
     }
   }
 
+  /// Live photo: straight from the camera (no gallery), with where and when it was taken.
+  Future<void> _sendPhoto() async {
+    if (_thread == null || _sending) return;
+    final XFile? shot;
+    try {
+      shot = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 82, maxWidth: 1600);
+    } catch (e) {
+      if (mounted) showSnack(context, 'The camera could not open. Allow camera access for UrbanBnB in your phone settings.', error: true);
+      return;
+    }
+    if (shot == null || !mounted) return;
+
+    final pos = await _position();
+    if (pos == null) return;
+    await _upload({
+      'latitude': '${pos.latitude}',
+      'longitude': '${pos.longitude}',
+      'accuracy': '${pos.accuracy.round()}',
+      'captured_at': DateTime.now().toUtc().toIso8601String(),
+    }, UploadFile('photo', shot.path));
+  }
+
+  /// Short video: recorded with the camera, at most 10 seconds (the server checks again).
+  Future<void> _sendVideo() async {
+    if (_thread == null || _sending) return;
+    final XFile? clip;
+    try {
+      clip = await ImagePicker().pickVideo(source: ImageSource.camera, maxDuration: const Duration(seconds: 10));
+    } catch (e) {
+      if (mounted) showSnack(context, 'The camera could not open. Allow camera access for UrbanBnB in your phone settings.', error: true);
+      return;
+    }
+    if (clip == null || !mounted) return;
+
+    final file = File(clip.path);
+    if (await file.length() > 20 * 1024 * 1024) {
+      if (mounted) showSnack(context, 'Videos can be at most 20 MB. Record a shorter clip.', error: true);
+      return;
+    }
+    final probe = VideoPlayerController.file(file);
+    try {
+      await probe.initialize();
+      final seconds = probe.value.duration.inMilliseconds / 1000;
+      if (seconds > 10.5) {
+        if (mounted) showSnack(context, 'Videos can be at most 10 seconds. This one is ${seconds.toStringAsFixed(1)} seconds.', error: true);
+        return;
+      }
+    } catch (_) {
+      if (mounted) showSnack(context, 'Could not read this video. Record it again with the camera.', error: true);
+      return;
+    } finally {
+      await probe.dispose();
+    }
+    await _upload({'captured_at': DateTime.now().toUtc().toIso8601String()}, UploadFile('video', clip.path));
+  }
+
+  /// Current GPS position, asking for permission when needed. Null (with a message) when not allowed.
+  Future<Position?> _position() async {
+    String? problem;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        problem = 'Turn on location so the photo shows where it was taken.';
+      } else {
+        var perm = await Geolocator.checkPermission();
+        if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+        if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+          problem = 'Allow location for UrbanBnB to send a live photo. It shows where the photo was taken.';
+        } else {
+          return await Geolocator.getCurrentPosition(
+              locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
+        }
+      }
+    } catch (_) {
+      problem = 'Could not get your location. Try again outdoors or with location turned on.';
+    }
+    if (mounted) showSnack(context, problem ?? 'Location is not available.', error: true);
+    return null;
+  }
+
+  Future<void> _upload(Map<String, String> fields, UploadFile file) async {
+    setState(() => _sending = true);
+    try {
+      final text = _text.text.trim();
+      await context.read<Session>().api.upload('/messages/${_thread!.id}',
+          fields: {...fields, if (text.isNotEmpty) 'body': text}, files: [file]);
+      _text.clear();
+      await _load(quiet: true);
+    } catch (e) {
+      if (mounted) showSnack(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = _thread;
@@ -214,6 +314,16 @@ class _ThreadScreenState extends State<ThreadScreen> {
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(12, 6, 8, 8),
                         child: Row(children: [
+                          IconButton(
+                            tooltip: 'Live photo (with location)',
+                            onPressed: _sending ? null : _sendPhoto,
+                            icon: const Icon(Icons.photo_camera_outlined),
+                          ),
+                          IconButton(
+                            tooltip: 'Video (up to 10 seconds)',
+                            onPressed: _sending ? null : _sendVideo,
+                            icon: const Icon(Icons.videocam_outlined),
+                          ),
                           Expanded(
                             child: TextField(
                               controller: _text,
@@ -273,7 +383,9 @@ class _Bubble extends StatelessWidget {
           ),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Align(alignment: Alignment.centerLeft, child: Text(m.body, style: const TextStyle(color: Brand.ink))),
+          if (m.attachmentUrl != null) _Media(m),
+          if (m.body.trim().isNotEmpty)
+            Align(alignment: Alignment.centerLeft, child: Text(m.body, style: const TextStyle(color: Brand.ink))),
           const SizedBox(height: 4),
           Row(mainAxisSize: MainAxisSize.min, children: [
             if (m.flagged) const Icon(Icons.flag_outlined, size: 12, color: Brand.vault),
@@ -283,4 +395,114 @@ class _Bubble extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A photo (tap to enlarge, location under it) or a video (tap to play).
+class _Media extends StatelessWidget {
+  const _Media(this.m);
+  final ChatMessage m;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = m.attachmentUrl!;
+    final isVideo = m.attachmentKind == 'video';
+    final where = m.latitude != null && m.longitude != null
+        ? '📍 ${m.latitude!.toStringAsFixed(5)}, ${m.longitude!.toStringAsFixed(5)}'
+            '${m.accuracyM != null ? ' (±${m.accuracyM} m)' : ''}'
+        : null;
+    final when = m.capturedAt != null ? dateTime(m.capturedAt!) : null;
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      GestureDetector(
+        onTap: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => isVideo ? _VideoScreen(url: url) : _PhotoScreen(url: url))),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: isVideo
+              ? Container(
+                  width: 220,
+                  height: 140,
+                  color: Colors.black,
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 52),
+                )
+              : Image.network(url,
+                  width: 220,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox(
+                      width: 220, height: 120, child: Center(child: Icon(Icons.broken_image_outlined)))),
+        ),
+      ),
+      if (where != null || when != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 2),
+          child: InkWell(
+            onTap: where == null
+                ? null
+                : () => launchUrl(Uri.parse('https://www.google.com/maps?q=${m.latitude},${m.longitude}'),
+                    mode: LaunchMode.externalApplication),
+            child: Text([where, when].whereType<String>().join(' · '),
+                style: const TextStyle(fontSize: 11, color: Brand.body, decoration: TextDecoration.underline)),
+          ),
+        ),
+    ]);
+  }
+}
+
+class _PhotoScreen extends StatelessWidget {
+  const _PhotoScreen({required this.url});
+  final String url;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+        body: Center(child: InteractiveViewer(child: Image.network(url))),
+      );
+}
+
+class _VideoScreen extends StatefulWidget {
+  const _VideoScreen({required this.url});
+  final String url;
+
+  @override
+  State<_VideoScreen> createState() => _VideoScreenState();
+}
+
+class _VideoScreenState extends State<_VideoScreen> {
+  late final VideoPlayerController _c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.initialize().then((_) {
+      if (mounted) setState(() {});
+      _c.play();
+    }).catchError((Object e) {
+      if (mounted) setState(() => _error = e);
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+        body: Center(
+          child: _error != null
+              ? const Text('This video could not be played.', style: TextStyle(color: Colors.white))
+              : !_c.value.isInitialized
+                  ? const CircularProgressIndicator()
+                  : GestureDetector(
+                      onTap: () => setState(() => _c.value.isPlaying ? _c.pause() : _c.play()),
+                      child: AspectRatio(aspectRatio: _c.value.aspectRatio, child: VideoPlayer(_c)),
+                    ),
+        ),
+      );
 }

@@ -24,6 +24,7 @@ class HostApp extends StatelessWidget {
       title: 'UrbanBnB Host',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: pushMessengerKey,
+      navigatorKey: pushNavigatorKey,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       home: const _Gate(),

@@ -170,6 +170,11 @@ class Booking {
 
   String get reference => '${raw['reference']}';
   String get status => '${raw['status'] ?? ''}';
+
+  /// From the server: unpaid, authorised, not_charged, paid, partially_refunded, refunded.
+  String get paymentStatus => '${raw['payment_status'] ?? ''}';
+  String get paymentStatusLabel => '${raw['payment_status_label'] ?? ''}';
+  bool get isPaid => const ['authorised', 'paid', 'partially_refunded'].contains(paymentStatus);
   DateTime get checkIn => DateTime.parse('${raw['check_in']}');
   DateTime get checkOut => DateTime.parse('${raw['check_out']}');
   int get nights => _int(raw['nights']);
@@ -279,6 +284,16 @@ class ChatMessage {
   bool get flagged => _bool(raw['flagged']);
   String get sender => '${raw['sender'] ?? ''}';
   DateTime? get createdAt => _date(raw['created_at']);
+
+  /// A live photo (with where it was taken) or a short video, or null.
+  Map<String, dynamic>? get attachment =>
+      raw['attachment'] is Map ? (raw['attachment'] as Map).cast<String, dynamic>() : null;
+  String? get attachmentKind => attachment?['kind'] as String?;
+  String? get attachmentUrl => attachment?['url'] as String?;
+  double? get latitude => (attachment?['latitude'] as num?)?.toDouble();
+  double? get longitude => (attachment?['longitude'] as num?)?.toDouble();
+  int? get accuracyM => (attachment?['accuracy_m'] as num?)?.toInt();
+  DateTime? get capturedAt => _date(attachment?['captured_at']);
 }
 
 class Ticket {
@@ -326,4 +341,7 @@ class AppNotification {
 
   String? get bookingReference =>
       _str(data['booking_reference'] ?? data['reference']);
+
+  /// The conversation a "new message" notification belongs to.
+  int? get threadId => data['thread'] == null ? null : _int(data['thread']);
 }

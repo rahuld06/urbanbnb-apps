@@ -10,10 +10,24 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../screens/messages/message_screens.dart';
 
 /// Put on MaterialApp.scaffoldMessengerKey so a push that arrives while the app
 /// is open is shown as a SnackBar (Android shows nothing on its own then).
 final GlobalKey<ScaffoldMessengerState> pushMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
+/// Put on MaterialApp.navigatorKey so a tapped notification can open its screen.
+final GlobalKey<NavigatorState> pushNavigatorKey = GlobalKey<NavigatorState>();
+
+/// Default for [PushNotifications.onOpen]: a "new message" opens that conversation
+/// (the server sends its address, …/messages/{thread}). Reading it there marks
+/// the notification as read on the server.
+void openFromNotification(String? type, String? url) {
+  final id = RegExp(r'/messages/(\d+)').firstMatch(url ?? '')?.group(1);
+  final nav = pushNavigatorKey.currentState;
+  if (id == null || nav == null) return;
+  nav.push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: int.parse(id))));
+}
 
 /// Runs in a background isolate. The system tray shows the notification itself
 /// (the server always sends a `notification` block); this only has to exist.
@@ -35,7 +49,7 @@ class PushNotifications {
   static String? _token;
 
   /// Called when someone taps a notification, with its `type` and `url` data.
-  static void Function(String? type, String? url)? onOpen;
+  static void Function(String? type, String? url)? onOpen = openFromNotification;
 
   static bool get _firebaseReady => Firebase.apps.isNotEmpty;
 
