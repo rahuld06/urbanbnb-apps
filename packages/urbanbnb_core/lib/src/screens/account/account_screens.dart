@@ -9,6 +9,7 @@ import '../../state/social_auth.dart';
 import '../../ui/format.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import '../messages/message_screens.dart';
 
 /// Personal details, photo, emergency contact. Mirrors /account on the website.
 class EditProfileScreen extends StatefulWidget {
@@ -458,9 +459,12 @@ class NotificationsScreen extends StatelessWidget {
                               fontWeight:
                                   n.read ? FontWeight.w500 : FontWeight.w700)),
                       subtitle: Text(relative(n.createdAt)),
-                      onTap: n.bookingReference != null && onOpenBooking != null
-                          ? () => onOpenBooking!(context, n.bookingReference!)
-                          : null,
+                      onTap: n.threadId != null
+                          ? () => Navigator.push(context,
+                              MaterialPageRoute(builder: (_) => ThreadScreen(threadId: n.threadId)))
+                          : n.bookingReference != null && onOpenBooking != null
+                              ? () => onOpenBooking!(context, n.bookingReference!)
+                              : null,
                     );
                   },
                 ),

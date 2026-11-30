@@ -6,6 +6,10 @@
 	<string>Take photos for a problem report.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Attach photos to a support request or a problem report.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Show where a photo you send in chat was taken.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record sound with a short video you send in chat.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

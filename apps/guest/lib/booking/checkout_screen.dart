@@ -121,6 +121,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _onSuccess(PaymentSuccessResponse r) async {
     final b = _booking;
     if (b == null) return;
+    var verified = false;
     try {
       final res =
           (await _api.post('/customer/bookings/${b.reference}/payment/verify', {
@@ -131,15 +132,57 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               .cast<String, dynamic>();
       final bj = (res['booking'] as Map).cast<String, dynamic>();
       _booking = Booking(((bj['data'] ?? bj) as Map).cast<String, dynamic>());
+      verified = _booking!.isPaid;
     } catch (_) {
       // The webhook confirms the payment too; the trip screen will catch up.
     }
     if (!mounted) return;
     setState(() => _paying = false);
+    await _showPaymentResult(verified, r.paymentId);
+    if (!mounted) return;
     Navigator.pushReplacement(
         context,
         MaterialPageRoute(
             builder: (_) => BookingDoneScreen(reference: b.reference)));
+  }
+
+  /// Shown right after Razorpay reports success: the details once our server has
+  /// verified the payment, or a plain "confirming" note if it could not yet.
+  Future<void> _showPaymentResult(bool verified, String? paymentId) {
+    final b = _booking!;
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        icon: Icon(verified ? Icons.check_circle_rounded : Icons.hourglass_top_rounded,
+            color: verified ? Brand.greenDeep : Brand.muted, size: 44),
+        title: Text(verified ? 'Payment successful' : 'Confirming your payment'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (!verified)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text('Razorpay says the payment went through. We are confirming it now; '
+                  'your trip updates within a few minutes. Do not pay again.'),
+            ),
+          InfoRow('Booking ID', b.reference),
+          InfoRow('Payment ID', paymentId ?? '—'),
+          InfoRow(verified ? 'Amount paid' : 'Amount', money(b.totalMinor)),
+          InfoRow('Stay', widget.listing.title),
+          InfoRow('Dates', '${weekdayDate(widget.dates.start)} – ${weekdayDate(widget.dates.end)}'),
+        ]),
+        actions: [
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(c);
+              Navigator.pushReplacement(context,
+                  MaterialPageRoute(builder: (_) => TripScreen(reference: b.reference)));
+            },
+            child: const Text('View booking'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
+        ],
+      ),
+    );
   }
 
   void _onError(PaymentFailureResponse r) {

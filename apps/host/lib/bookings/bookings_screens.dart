@@ -237,7 +237,8 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
               InfoRow('Nights', '${b.nights}'),
               if (b.checkedInAt != null) InfoRow('Checked in', dateTime(b.checkedInAt!)),
               const Divider(height: 28),
-              InfoRow('Guest paid', money(b.totalMinor)),
+              InfoRow(b.isPaid ? 'Guest paid' : 'Booking total', money(b.totalMinor)),
+              if (b.paymentStatusLabel.isNotEmpty) InfoRow('Guest payment', b.paymentStatusLabel),
               if (e?.commissionMinor != null) InfoRow('UrbanBnB commission', '− ${money(e!.commissionMinor!)}'),
               if (e?.hostPayoutMinor != null) InfoRow('You receive', money(e!.hostPayoutMinor!), bold: true),
               if (e != null) InfoRow('Payment', escrowStatusLabel(e.status)),
@@ -300,6 +301,18 @@ class ScanScreen extends StatefulWidget {
 class _ScanScreenState extends State<ScanScreen> {
   final _controller = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates);
   bool _done = false;
+  bool _warned = false;
+
+  /// "URBANBNB|UB-ABC123|K7Q2MZ9XRT" (app and website), or "UB-ABC123|K7Q2MZ9XRT".
+  static CheckInScan? parse(String raw) {
+    final parts = raw.trim().split('|').map((p) => p.trim()).toList();
+    if (parts.length == 3 && parts[0].toUpperCase() == 'URBANBNB') parts.removeAt(0);
+    if (parts.length != 2) return null;
+    final ref = parts[0].toUpperCase();
+    final code = parts[1].toUpperCase();
+    if (!ref.startsWith('UB-') || code.length != 10) return null;
+    return CheckInScan(ref, code);
+  }
 
   @override
   void dispose() {
@@ -314,16 +327,33 @@ class _ScanScreenState extends State<ScanScreen> {
       body: Stack(children: [
         MobileScanner(
           controller: _controller,
+          errorBuilder: (context, error, child) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                error.errorCode == MobileScannerErrorCode.permissionDenied
+                    ? 'Camera access is off. Allow the camera for UrbanBnB Host in your phone settings, '
+                        'or go back and type the 10-character code.'
+                    : 'The camera could not start. Go back and type the 10-character code instead.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          ),
           onDetect: (capture) {
             if (_done) return;
             for (final barcode in capture.barcodes) {
-              final raw = barcode.rawValue ?? '';
-              final parts = raw.split('|');
-              if (parts.length == 3 && parts[0] == 'URBANBNB') {
+              final scan = parse(barcode.rawValue ?? '');
+              if (scan != null) {
                 _done = true;
-                Navigator.pop(context, CheckInScan(parts[1], parts[2]));
+                Navigator.pop(context, scan);
                 return;
               }
+            }
+            if (!_warned && capture.barcodes.isNotEmpty) {
+              _warned = true;
+              showSnack(context, 'That is not an UrbanBnB check-in code. Ask the guest to open '
+                  'Trips → their booking → Check-in code.', error: true);
             }
           },
         ),
@@ -343,7 +373,7 @@ class _ScanScreenState extends State<ScanScreen> {
 Future<void> _submitCode(BuildContext context, String reference, String code) async {
   try {
     await context.read<Session>().api.post('/host/bookings/$reference/check-in', {'code': code.trim().toUpperCase()});
-    if (context.mounted) showSnack(context, 'Checked in. Your payout is released 24 hours from now if all is well.');
+    if (context.mounted) showSnack(context, 'Checked in. Your payout is released 24 hours after check-out if all is well.');
   } catch (e) {
     if (context.mounted) showSnack(context, errorText(e), error: true);
   }

@@ -62,7 +62,7 @@ String escrowStatusLabel(String s) => switch (s) {
       'payout_processing' => 'Payout on its way',
       'released_to_host' => 'Paid to host',
       'refunded_to_customer' => 'Refunded',
-      'voided' => 'Released, not charged',
+      'voided' => 'Not charged',
       'failed' => 'Failed',
       _ => s.replaceAll('_', ' '),
     };

@@ -35,6 +35,7 @@ class GuestApp extends StatelessWidget {
       title: 'UrbanBnB',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: pushMessengerKey,
+      navigatorKey: pushNavigatorKey,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       home: ready ? const GuestShell() : const _Splash(),
