@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
 
 /// One booking: status, address, money, and everything the guest can do with it.
@@ -33,6 +32,24 @@ class _TripScreenState extends State<TripScreen> {
       _key.currentState?.reload();
     } catch (e) {
       if (mounted) showSnack(context, errorText(e), error: true);
+    }
+  }
+
+  /// At the door: scan the host's QR, check the room, confirm.
+  Future<void> _checkIn(Booking b) async {
+    final code = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => DoorScanScreen(
+        prefix: 'URBANBNB-IN', reference: b.reference, hint: "Scan the QR on your host's phone or check-in page.")));
+    if (code == null || !mounted) return;
+    final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => DoorChecklistScreen(
+          title: 'Check the room',
+          kind: 'check_in',
+          code: code,
+          submit: (answers, notes, _) => _api.post('/customer/bookings/${b.reference}/check-in',
+              {'code': code, 'check': answers, if (notes.isNotEmpty) 'notes': notes}),
+        )));
+    if (ok == true && mounted) {
+      showSnack(context, 'You are checked in. Enjoy your stay!');
+      _key.currentState?.reload();
     }
   }
 
@@ -131,12 +148,32 @@ class _TripScreenState extends State<TripScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: BusyButton(
-                    label: 'Show check-in code',
-                    icon: Icons.qr_code_2_rounded,
-                    onPressed: () async => Navigator.push(
-                        context, MaterialPageRoute(builder: (_) => CheckInCodeScreen(reference: b.reference))),
+                    label: 'Check in (scan host QR)',
+                    icon: Icons.qr_code_scanner_rounded,
+                    onPressed: () => _checkIn(b),
                   ),
                 ),
+              if (b.status == 'checked_in' && b.checkedOutAt == null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: BusyButton(
+                    label: 'Show check-out QR',
+                    icon: Icons.qr_code_2_rounded,
+                    onPressed: () async => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => ShowQrScreen(
+                                  title: 'Check-out QR',
+                                  explain: 'When you leave, your host scans this and checks the room. You get a copy of their check.',
+                                  load: () async => (await _api.get('/customer/bookings/${b.reference}/check-out-code') as Map)
+                                      .cast<String, dynamic>(),
+                                ))),
+                  ),
+                ),
+              if (b.inspections.isNotEmpty) ...[
+                InspectionsView(inspections: b.inspections),
+                const SizedBox(height: 10),
+              ],
               if (b.canReview)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -208,8 +245,10 @@ class _TripScreenState extends State<TripScreen> {
       'requested' => b.hostResponseDueAt != null
           ? 'Your host has until ${dateTime(b.hostResponseDueAt!)} to accept. Nothing is charged unless they do.'
           : 'Waiting for your host to accept. Nothing is charged unless they do.',
-      'confirmed' => 'You are all set. Show your check-in code to the host when you arrive.',
-      'checked_in' => 'Enjoy your stay. If something is wrong, report it within 24 hours of check-in so we can hold the payment.',
+      'confirmed' => 'You are all set. When you arrive, tap "Check in", scan the QR your host shows you and check the room.',
+      'checked_in' => b.checkedOutAt != null
+          ? 'Your host has checked you out. Thanks for staying!'
+          : 'Enjoy your stay. If something is wrong, report it within 24 hours of check-in so we can hold the payment. When you leave, show your check-out QR.',
       'completed' => 'Hope you had a great stay.',
       'declined' => 'The host could not take this booking. The hold on your payment has been released.',
       'expired' => 'The host did not respond in time. The hold on your payment has been released.',
@@ -217,44 +256,6 @@ class _TripScreenState extends State<TripScreen> {
       _ => '',
     };
     return text.isEmpty ? const SizedBox.shrink() : Text(text, style: const TextStyle(color: Brand.body));
-  }
-}
-
-/// The QR code and 10-character code the host scans or types at arrival.
-class CheckInCodeScreen extends StatelessWidget {
-  const CheckInCodeScreen({super.key, required this.reference});
-  final String reference;
-
-  @override
-  Widget build(BuildContext context) {
-    final api = context.read<Session>().api;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Check-in code')),
-      body: AsyncView<String>(
-        load: () async => '${(await api.get('/customer/bookings/$reference/check-in-code') as Map)['code']}',
-        builder: (context, code, reload) => ListView(padding: const EdgeInsets.all(24), children: [
-          const Text('Show this to your host when you arrive. Scanning it starts the 24-hour window '
-              'after which your payment goes to the host.', textAlign: TextAlign.center),
-          const SizedBox(height: 24),
-          Center(
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              color: Colors.white,
-              child: QrImageView(data: 'URBANBNB|$reference|$code', size: 240),
-            ),
-          ),
-          const SizedBox(height: 20),
-          SelectableText(code,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: 4)),
-          const SizedBox(height: 8),
-          Text('Booking $reference', textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted)),
-          const SizedBox(height: 24),
-          const Text('This code stays the same for this booking, here and on the website.',
-              textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12)),
-        ]),
-      ),
-    );
   }
 }
 

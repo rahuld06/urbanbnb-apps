@@ -38,14 +38,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: Text('Hello, ${name.split(' ').first}'),
         actions: [
           IconButton(
-            tooltip: 'Scan check-in code',
-            icon: const Icon(Icons.qr_code_scanner_rounded),
-            onPressed: () async {
-              await scanAndCheckIn(context);
-              _key.currentState?.reload();
-            },
-          ),
-          IconButton(
             icon: Badge(
               isLabelVisible: (session.account?.unreadNotifications ?? 0) > 0,
               child: const Icon(Icons.notifications_none_rounded),

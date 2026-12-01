@@ -192,6 +192,12 @@ class Booking {
   int get roomGstRateBps => _int(raw['room_gst_rate_bps']);
   DateTime? get hostResponseDueAt => _date(raw['host_response_due_at']);
   DateTime? get checkedInAt => _date(raw['checked_in_at']);
+  DateTime? get checkedOutAt => _date(raw['checked_out_at']);
+  /// Check-in room check and check-out inspection records.
+  List<Map<String, dynamic>> get inspections =>
+      raw['inspections'] is List ? (raw['inspections'] as List).whereType<Map>().map(_map).toList() : const [];
+  /// Host view only: approved | pending | rejected | missing.
+  String? get guestKyc => _str(raw['guest_kyc']);
   String? get cancellationReason => _str(raw['cancellation_reason']);
   Listing? get listing =>
       raw['listing'] is Map ? Listing(_map(raw['listing'])) : null;

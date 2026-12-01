@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
 
@@ -22,13 +21,6 @@ class BookingsScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Bookings'),
-          actions: [
-            IconButton(
-              tooltip: 'Scan check-in code',
-              icon: const Icon(Icons.qr_code_scanner_rounded),
-              onPressed: () => scanAndCheckIn(context),
-            ),
-          ],
           bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [for (final t in _tabs.values) Tab(text: t)]),
         ),
         body: TabBarView(children: [for (final f in _tabs.keys) _BookingList(filter: f)]),
@@ -163,40 +155,40 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
     }
   }
 
-  Future<void> _checkIn() async {
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.qr_code_scanner_rounded),
-            title: const Text('Scan the guest\'s QR code'),
-            onTap: () => Navigator.pop(c, 'scan'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.keyboard_outlined),
-            title: const Text('Type the 10-character code'),
-            onTap: () => Navigator.pop(c, 'type'),
-          ),
-        ]),
-      ),
-    );
-    if (!mounted || choice == null) return;
-    String? code;
-    if (choice == 'scan') {
-      final scanned = await Navigator.push<CheckInScan>(context, MaterialPageRoute(builder: (_) => const ScanScreen()));
-      if (scanned == null) return;
-      if (scanned.reference != widget.reference) {
-        if (mounted) showSnack(context, 'That code is for booking ${scanned.reference}, not this one.', error: true);
-        return;
-      }
-      code = scanned.code;
-    } else {
-      code = await promptText(context, 'Enter check-in code', hint: 'e.g. K7Q2MZ9XRT', action: 'Check in', maxLines: 1);
+  /// At arrival the guest scans this QR from the host's phone.
+  Future<void> _showCheckInQr() => Navigator.push(
+      context,
+      MaterialPageRoute(
+          builder: (_) => ShowQrScreen(
+                title: 'Check-in QR',
+                explain: 'Ask the guest to open their trip in the UrbanBnB app, tap "Check in" and scan this. '
+                    'They check the room, and you get their notes.',
+                load: () async => (await _api.get('/host/bookings/${widget.reference}/check-in-code') as Map)
+                    .cast<String, dynamic>(),
+              )));
+
+  /// When the guest leaves: scan their QR, inspect the room, add photos.
+  Future<void> _checkOut() async {
+    final code = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => DoorScanScreen(
+        prefix: 'URBANBNB-OUT', reference: widget.reference, hint: "Scan the check-out QR on the guest's phone.")));
+    if (code == null || !mounted) return;
+    final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => DoorChecklistScreen(
+          title: 'Inspect the room',
+          kind: 'check_out',
+          code: code,
+          maxPhotos: 5,
+          submit: (answers, notes, photos) => _api.upload('/host/bookings/${widget.reference}/check-out', fields: {
+            'code': code,
+            for (final a in answers.entries) 'check[${a.key}]': a.value ? '1' : '0',
+            if (notes.isNotEmpty) 'notes': notes,
+          }, files: [
+            for (final p in photos) UploadFile('photos[]', p.path)
+          ]),
+        )));
+    if (ok == true && mounted) {
+      showSnack(context, 'Check-out recorded. The guest and UrbanBnB have a copy.');
+      _key.currentState?.reload();
     }
-    if (code == null || code.isEmpty || !mounted) return;
-    await _submitCode(context, widget.reference, code);
-    _key.currentState?.reload();
   }
 
   @override
@@ -219,6 +211,9 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(b.guestName ?? 'Guest', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    if (!b.guestVerified && b.guestKyc != null)
+                      Text(b.guestKyc == 'pending' ? 'ID submitted, being checked' : 'ID not verified yet',
+                          style: const TextStyle(color: Brand.vault)),
                     if (b.guestVerified)
                       const Row(children: [
                         Icon(Icons.verified_rounded, size: 16, color: Brand.greenDeep),
@@ -236,6 +231,7 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
               InfoRow('Guests', plural(b.guests, 'guest')),
               InfoRow('Nights', '${b.nights}'),
               if (b.checkedInAt != null) InfoRow('Checked in', dateTime(b.checkedInAt!)),
+              if (b.checkedOutAt != null) InfoRow('Checked out', dateTime(b.checkedOutAt!)),
               const Divider(height: 28),
               InfoRow(b.isPaid ? 'Guest paid' : 'Booking total', money(b.totalMinor)),
               if (b.paymentStatusLabel.isNotEmpty) InfoRow('Guest payment', b.paymentStatusLabel),
@@ -257,10 +253,16 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
               ],
               if (b.status == 'confirmed') ...[
                 BusyButton(
-                  label: arrivalReached ? 'Check the guest in' : 'Check-in opens on ${dayMonth(b.checkIn)}',
-                  icon: Icons.qr_code_scanner_rounded,
-                  onPressed: arrivalReached ? _checkIn : null,
+                  label: arrivalReached ? 'Show check-in QR' : 'Check-in opens on ${dayMonth(b.checkIn)}',
+                  icon: Icons.qr_code_2_rounded,
+                  onPressed: arrivalReached ? _showCheckInQr : null,
                 ),
+              ],
+              if (b.status == 'checked_in' && b.checkedOutAt == null)
+                BusyButton(label: 'Check out guest (scan QR)', icon: Icons.qr_code_scanner_rounded, onPressed: _checkOut),
+              if (b.inspections.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                InspectionsView(inspections: b.inspections),
               ],
               const SizedBox(height: 10),
               OutlinedButton.icon(
@@ -282,110 +284,4 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
       ),
     );
   }
-}
-
-class CheckInScan {
-  CheckInScan(this.reference, this.code);
-  final String reference;
-  final String code;
-}
-
-/// Camera screen that reads the guest's "URBANBNB|reference|code" QR.
-class ScanScreen extends StatefulWidget {
-  const ScanScreen({super.key});
-
-  @override
-  State<ScanScreen> createState() => _ScanScreenState();
-}
-
-class _ScanScreenState extends State<ScanScreen> {
-  final _controller = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates);
-  bool _done = false;
-  bool _warned = false;
-
-  /// "URBANBNB|UB-ABC123|K7Q2MZ9XRT" (app and website), or "UB-ABC123|K7Q2MZ9XRT".
-  static CheckInScan? parse(String raw) {
-    final parts = raw.trim().split('|').map((p) => p.trim()).toList();
-    if (parts.length == 3 && parts[0].toUpperCase() == 'URBANBNB') parts.removeAt(0);
-    if (parts.length != 2) return null;
-    final ref = parts[0].toUpperCase();
-    final code = parts[1].toUpperCase();
-    if (!ref.startsWith('UB-') || code.length != 10) return null;
-    return CheckInScan(ref, code);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Scan check-in code')),
-      body: Stack(children: [
-        MobileScanner(
-          controller: _controller,
-          errorBuilder: (context, error, child) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                error.errorCode == MobileScannerErrorCode.permissionDenied
-                    ? 'Camera access is off. Allow the camera for UrbanBnB Host in your phone settings, '
-                        'or go back and type the 10-character code.'
-                    : 'The camera could not start. Go back and type the 10-character code instead.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white),
-              ),
-            ),
-          ),
-          onDetect: (capture) {
-            if (_done) return;
-            for (final barcode in capture.barcodes) {
-              final scan = parse(barcode.rawValue ?? '');
-              if (scan != null) {
-                _done = true;
-                Navigator.pop(context, scan);
-                return;
-              }
-            }
-            if (!_warned && capture.barcodes.isNotEmpty) {
-              _warned = true;
-              showSnack(context, 'That is not an UrbanBnB check-in code. Ask the guest to open '
-                  'Trips → their booking → Check-in code.', error: true);
-            }
-          },
-        ),
-        const Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('Point the camera at the QR code on the guest\'s phone.',
-                textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-          ),
-        ),
-      ]),
-    );
-  }
-}
-
-Future<void> _submitCode(BuildContext context, String reference, String code) async {
-  try {
-    await context.read<Session>().api.post('/host/bookings/$reference/check-in', {'code': code.trim().toUpperCase()});
-    if (context.mounted) showSnack(context, 'Checked in. Your payout is released 24 hours after check-out if all is well.');
-  } catch (e) {
-    if (context.mounted) showSnack(context, errorText(e), error: true);
-  }
-}
-
-/// Scan from anywhere (dashboard, bookings): the QR says which booking it is.
-Future<void> scanAndCheckIn(BuildContext context) async {
-  final scanned = await Navigator.push<CheckInScan>(context, MaterialPageRoute(builder: (_) => const ScanScreen()));
-  if (scanned == null || !context.mounted) return;
-  if (!await confirm(context, 'Check in booking ${scanned.reference}?',
-      'This confirms the guest has arrived and starts the 24-hour payout window.', yes: 'Check in')) {
-    return;
-  }
-  if (context.mounted) await _submitCode(context, scanned.reference, scanned.code);
 }
