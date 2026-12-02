@@ -114,7 +114,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       });
     } catch (e) {
       setState(() => _paying = false);
-      if (mounted) showSnack(context, errorText(e), error: true);
+      if (!mounted) return;
+      // First booking: the guest adds an ID, then the booking goes through.
+      if (e is ApiException && e.code == 'KYC_REQUIRED') {
+        final done = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const KycScreen()));
+        if (done == true && mounted) await _pay();
+        return;
+      }
+      showSnack(context, errorText(e), error: true);
     }
   }
 

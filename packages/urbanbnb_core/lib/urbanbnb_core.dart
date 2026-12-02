@@ -7,6 +7,7 @@ export 'src/models/models.dart';
 export 'src/screens/account/account_screens.dart';
 export 'src/screens/auth/auth_screens.dart';
 export 'src/screens/messages/message_screens.dart';
+export 'src/screens/stay/door_checks.dart';
 export 'src/screens/support/support_screens.dart';
 export 'src/state/push.dart';
 export 'src/state/session.dart';
