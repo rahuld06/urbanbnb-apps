@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../screens/messages/message_screens.dart';
+import '../screens/stay/door_checks.dart';
 
 /// Put on MaterialApp.scaffoldMessengerKey so a push that arrives while the app
 /// is open is shown as a SnackBar (Android shows nothing on its own then).
@@ -19,14 +20,34 @@ final GlobalKey<ScaffoldMessengerState> pushMessengerKey = GlobalKey<ScaffoldMes
 /// Put on MaterialApp.navigatorKey so a tapped notification can open its screen.
 final GlobalKey<NavigatorState> pushNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Default for [PushNotifications.onOpen]: a "new message" opens that conversation
-/// (the server sends its address, …/messages/{thread}). Reading it there marks
-/// the notification as read on the server.
+/// The website path of a tapped notification that is not a chat or the ID page,
+/// e.g. "/trips" or "/host/requests". Each app's shell listens and opens the
+/// matching tab. It stays set until a shell handles it, so a notification that
+/// launched the app still lands once the shell is built.
+final ValueNotifier<String?> pushRoute = ValueNotifier<String?>(null);
+
+/// The path part of the address a notification carries ("https://urbanbnb.in/trips?x" → "/trips").
+String notificationPath(String? url) {
+  final path = Uri.tryParse(url ?? '')?.path ?? '';
+  return path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+}
+
+/// Default for [PushNotifications.onOpen]. A "new message" opens that conversation
+/// (reading it there marks the notification as read on the server), an ID
+/// notification opens "Your ID", and anything else is handed to the app's shell.
 void openFromNotification(String? type, String? url) {
-  final id = RegExp(r'/messages/(\d+)').firstMatch(url ?? '')?.group(1);
+  final path = notificationPath(url);
   final nav = pushNavigatorKey.currentState;
-  if (id == null || nav == null) return;
-  nav.push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: int.parse(id))));
+  final thread = RegExp(r'^/messages/(\d+)$').firstMatch(path)?.group(1);
+
+  if (thread != null) {
+    nav?.push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: int.parse(thread))));
+  } else if (path == '/account/kyc') {
+    nav?.push(MaterialPageRoute(builder: (_) => const KycScreen()));
+  } else if (path.isNotEmpty) {
+    pushRoute.value = null; // so the same address twice still notifies
+    pushRoute.value = path;
+  }
 }
 
 /// Runs in a background isolate. The system tray shows the notification itself
