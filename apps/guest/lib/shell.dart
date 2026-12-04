@@ -15,8 +15,43 @@ class GuestShell extends StatefulWidget {
   State<GuestShell> createState() => _GuestShellState();
 }
 
+/// The tab a tapped notification's website path belongs to, or null to stay put.
+int? guestTabFor(String path) {
+  if (path == '/trips' || path.startsWith('/trips/') || path.startsWith('/documents/') || path.startsWith('/reviews/')) {
+    return 2;
+  }
+  if (path == '/messages') return 3;
+  if (path == '/notifications' || path.startsWith('/account')) return 4;
+  if (path == '/' || path.startsWith('/stays/')) return 0;
+  return null;
+}
+
 class _GuestShellState extends State<GuestShell> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    pushRoute.addListener(_openFromPush);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openFromPush());
+  }
+
+  @override
+  void dispose() {
+    pushRoute.removeListener(_openFromPush);
+    super.dispose();
+  }
+
+  void _openFromPush() {
+    final path = pushRoute.value;
+    if (path == null || !mounted) return;
+    pushRoute.value = null;
+    final tab = guestTabFor(path);
+    if (tab == null) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    setState(() => _tab = tab);
+    context.read<Session>().refreshAccount(silent: true);
+  }
 
   @override
   Widget build(BuildContext context) {
