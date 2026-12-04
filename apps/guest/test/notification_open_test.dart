@@ -4,6 +4,8 @@ import 'package:urbanbnb_guest/shell.dart';
 
 /// Every address the server puts on a guest notification opens a real tab.
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('the address on a notification is reduced to its path', () {
     expect(notificationPath('https://urbanbnb.in/trips'), '/trips');
     expect(notificationPath('https://urbanbnb.in/trips/?x=1'), '/trips');
