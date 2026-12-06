@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
 
 import '../bookings/bookings_screens.dart';
+import '../onboarding/onboarding_screens.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, required this.onOpenTab});
@@ -70,6 +71,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           return RefreshIndicator(
             onRefresh: reload,
             child: ListView(padding: const EdgeInsets.all(16), children: [
+              const AddPhoneCard(),
               if (d['can_receive_payouts'] != true)
                 Card(
                   color: Brand.vaultWash,

@@ -15,11 +15,14 @@ class _ApplyScreenState extends State<ApplyScreen> {
   final _name = TextEditingController();
   final _bio = TextEditingController();
   final _gstin = TextEditingController();
+  final _phone = TextEditingController();
   ApiException? _error;
 
   @override
   Widget build(BuildContext context) {
     final session = context.read<Session>();
+    // Phone sign-ups already gave a number; Google and email sign-ups add one here.
+    final needsPhone = (session.account?.phone ?? '').isEmpty;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Become a host'),
@@ -48,6 +51,19 @@ class _ApplyScreenState extends State<ApplyScreen> {
             errorText: _error?.field('display_name'),
           ),
         ),
+        if (needsPhone) ...[
+          const SizedBox(height: 12),
+          TextField(
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: 'Mobile number',
+              prefixText: '+91 ',
+              helperText: 'So guests and our team can reach you about bookings.',
+              errorText: _error?.field('phone'),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         TextField(
           controller: _bio,
@@ -77,6 +93,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
                 'display_name': _name.text.trim(),
                 if (_bio.text.trim().isNotEmpty) 'bio': _bio.text.trim(),
                 if (_gstin.text.trim().isNotEmpty) 'gstin': _gstin.text.trim().toUpperCase(),
+                if (needsPhone) 'phone': _phone.text.trim(),
               });
               // The old token only allowed guest actions; get one that includes hosting.
               await session.refreshToken();
@@ -166,6 +183,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ]),
                 ),
               ),
+              const AddPhoneCard(),
               const SectionTitle('1. Verify your identity and property', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
               for (final doc in docs) _DocTile(doc: doc.cast<String, dynamic>(), onChanged: reload),
               const SectionTitle('2. Where your payouts go', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
@@ -175,7 +193,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   title: Text(d.payout['label']?.toString() ?? 'Add your bank account or UPI'),
                   subtitle: Text(switch (payoutState) {
                     'verified' => 'Verified',
-                    'pending' => 'Checking with your bank (₹1 test deposit)…',
+                    'pending' => 'Saved. Our team checks it before your first payout',
                     'name_mismatch' => 'The account name does not match — our team will review it',
                     _ => 'Needed before your listing can go live',
                   }),
@@ -275,7 +293,8 @@ class _DocTile extends StatelessWidget {
   }
 }
 
-/// Bank account or UPI for payouts (RazorpayX). Needs the account password.
+/// Bank account or UPI for payouts. Changes pause payouts for a while and are
+/// checked by our team, so no password is asked (Google and phone sign-ups have none).
 class PayoutAccountScreen extends StatefulWidget {
   const PayoutAccountScreen({super.key});
 
@@ -290,7 +309,6 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
   final _account = TextEditingController();
   final _account2 = TextEditingController();
   final _vpa = TextEditingController();
-  final _password = TextEditingController();
   ApiException? _error;
 
   @override
@@ -314,7 +332,8 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
           Text(current['label'] == null ? 'Add where your money goes' : 'Change payout account',
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
           const SizedBox(height: 4),
-          const Text('We send ₹1 to check the account belongs to you. The name must match your PAN.',
+          const Text('Use an account in your own name; it must match your PAN. We check it before your first payout, '
+              'and payouts pause for a day after any change so nobody else can redirect your money.',
               style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 12),
           SegmentedButton<String>(
@@ -357,25 +376,15 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
               keyboardType: TextInputType.emailAddress,
               decoration: InputDecoration(labelText: 'UPI ID', hintText: 'name@bank', errorText: _error?.field('vpa')),
             ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _password,
-            obscureText: true,
-            decoration: InputDecoration(
-              labelText: 'Your UrbanBnB password',
-              helperText: 'Required to change where money goes.',
-              errorText: _error?.field('password'),
-            ),
-          ),
           if (_error != null && _error!.fieldErrors.isEmpty)
             Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!.message, style: const TextStyle(color: Brand.danger))),
           const SizedBox(height: 20),
           BusyButton(
-            label: 'Save and verify',
+            label: 'Save payout account',
             onPressed: () async {
               setState(() => _error = null);
               try {
-                await api.post('/host/payouts/bank-account', {
+                final saved = await api.post('/host/payouts/bank-account', {
                   'method': _method,
                   'account_holder': _holder.text.trim(),
                   if (_method == 'bank_account') ...{
@@ -384,10 +393,9 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
                     'account_number_confirmation': _account2.text.trim(),
                   } else
                     'vpa': _vpa.text.trim(),
-                  'password': _password.text,
                 });
                 if (context.mounted) {
-                  showSnack(context, 'Saved. We are checking it with your bank.');
+                  showSnack(context, saved is Map && saved['message'] != null ? '${saved['message']}' : 'Saved.');
                   Navigator.pop(context);
                 }
               } on ApiException catch (e) {
@@ -416,6 +424,27 @@ class VerificationScreen extends StatelessWidget {
           for (final doc in (d['documents'] as List).cast<Map>())
             _DocTile(doc: doc.cast<String, dynamic>(), onChanged: reload),
         ]),
+      ),
+    );
+  }
+}
+
+/// Shown while the host has no mobile number on their account.
+class AddPhoneCard extends StatelessWidget {
+  const AddPhoneCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<Session>();
+    if ((session.account?.phone ?? '').isNotEmpty) return const SizedBox.shrink();
+    return Card(
+      color: Brand.vaultWash,
+      child: ListTile(
+        leading: const Icon(Icons.phone_iphone_rounded, color: Brand.vault),
+        title: const Text('Add your mobile number'),
+        subtitle: const Text('So guests and our team can reach you about bookings.'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfileScreen())),
       ),
     );
   }
