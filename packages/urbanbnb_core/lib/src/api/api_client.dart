@@ -79,6 +79,12 @@ class ApiClient {
         body: jsonEncode(body ?? const {}),
       ));
 
+  Future<dynamic> put(String path, [Map<String, dynamic>? body]) => _send(() => _http.put(
+        _uri(path),
+        headers: {..._headers, 'Content-Type': 'application/json'},
+        body: jsonEncode(body ?? const {}),
+      ));
+
   Future<dynamic> delete(String path, [Map<String, dynamic>? body]) => _send(() => _http.delete(
         _uri(path),
         headers: body == null ? _headers : {..._headers, 'Content-Type': 'application/json'},

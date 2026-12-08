@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,6 +11,7 @@ import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../state/session.dart';
 import '../../ui/format.dart';
+import '../../ui/live_location.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 
@@ -188,7 +188,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
     }
     if (shot == null || !mounted) return;
 
-    final pos = await _position();
+    final pos = await livePhotoPosition(context);
     if (pos == null) return;
     await _upload({
       'latitude': '${pos.latitude}',
@@ -230,29 +230,6 @@ class _ThreadScreenState extends State<ThreadScreen> {
       await probe.dispose();
     }
     await _upload({'captured_at': DateTime.now().toUtc().toIso8601String()}, UploadFile('video', clip.path));
-  }
-
-  /// Current GPS position, asking for permission when needed. Null (with a message) when not allowed.
-  Future<Position?> _position() async {
-    String? problem;
-    try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        problem = 'Turn on location so the photo shows where it was taken.';
-      } else {
-        var perm = await Geolocator.checkPermission();
-        if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
-        if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-          problem = 'Allow location for UrbanBnB to send a live photo. It shows where the photo was taken.';
-        } else {
-          return await Geolocator.getCurrentPosition(
-              locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
-        }
-      }
-    } catch (_) {
-      problem = 'Could not get your location. Try again outdoors or with location turned on.';
-    }
-    if (mounted) showSnack(context, problem ?? 'Location is not available.', error: true);
-    return null;
   }
 
   Future<void> _upload(Map<String, String> fields, UploadFile file) async {

@@ -3,6 +3,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
 
+import 'legal_details_screen.dart';
+
 /// Signed in, but not a host yet: the application form.
 class ApplyScreen extends StatefulWidget {
   const ApplyScreen({super.key});
@@ -124,11 +126,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       api.get('/host/profile'),
       api.get('/host/verification'),
       api.get('/host/payouts/bank-account'),
+      api.get('/host/legal-details'),
     ]);
     return _OnboardingData(
       (results[0] as Map).cast<String, dynamic>(),
       (results[1] as Map).cast<String, dynamic>(),
       (results[2] as Map).cast<String, dynamic>(),
+      (results[3] as Map).cast<String, dynamic>(),
     );
   }
 
@@ -162,6 +166,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           final status = '${d.profile['status']}';
           final docs = (d.kyc['documents'] as List).cast<Map>();
           final payoutState = '${d.payout['verification']}';
+          final legalMissing = (d.legal['missing'] as List).cast<String>();
           return RefreshIndicator(
             onRefresh: () async {
               await reload();
@@ -178,15 +183,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     const SizedBox(height: 6),
                     Text(status == 'rejected'
                         ? (d.profile['rejection_reason']?.toString() ?? 'Please check your documents and try again.')
-                        : 'Finish the two steps below. We review applications within a day and email you the result. '
+                        : 'Finish the three steps below. We review applications within a day and email you the result. '
                             'Pull down to refresh.'),
                   ]),
                 ),
               ),
               const AddPhoneCard(),
-              const SectionTitle('1. Verify your identity and property', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
+              const SectionTitle('1. Tax and legal details', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.badge_outlined),
+                  title: const Text('PAN, address, photo ID and host agreement'),
+                  subtitle: Text(legalMissing.isEmpty ? 'Done' : 'Still needed: ${legalMissing.join(', ')}'),
+                  trailing: legalMissing.isEmpty
+                      ? const Icon(Icons.check_circle, color: Brand.greenDeep)
+                      : const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    await Navigator.push(context, MaterialPageRoute(builder: (_) => const LegalDetailsScreen()));
+                    reload();
+                  },
+                ),
+              ),
+              const SectionTitle('2. Verify your identity and property', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
               for (final doc in docs) _DocTile(doc: doc.cast<String, dynamic>(), onChanged: reload),
-              const SectionTitle('2. Where your payouts go', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
+              const SectionTitle('3. Where your payouts go', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.account_balance_outlined),
@@ -214,10 +234,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 }
 
 class _OnboardingData {
-  _OnboardingData(this.profile, this.kyc, this.payout);
+  _OnboardingData(this.profile, this.kyc, this.payout, this.legal);
   final Map<String, dynamic> profile;
   final Map<String, dynamic> kyc;
   final Map<String, dynamic> payout;
+  final Map<String, dynamic> legal;
 }
 
 class _DocTile extends StatelessWidget {
@@ -236,13 +257,30 @@ class _DocTile extends StatelessWidget {
       _ => (doc['required'] == true ? 'Required' : 'Optional', ChipTone.neutral),
     };
 
+    // The live photo must be taken now with the front camera, never picked from the gallery.
+    final isSelfie = doc['type'] == 'selfie';
+
     Future<void> upload(ImageSource source) async {
       final api = context.read<Session>().api;
-      final picked = await ImagePicker().pickImage(source: source, imageQuality: 85, maxWidth: 2400);
-      if (picked == null) return;
+      final picked = await ImagePicker().pickImage(
+          source: source,
+          imageQuality: 85,
+          maxWidth: 2400,
+          preferredCameraDevice: isSelfie ? CameraDevice.front : CameraDevice.rear);
+      if (picked == null || !context.mounted) return;
+      final takenAt = DateTime.now().toUtc().toIso8601String();
+      final pos = isSelfie ? await livePhotoPosition(context) : null;
+      if (isSelfie && pos == null) return;
       try {
-        await api.upload('/host/verification',
-            fields: {'type': '${doc['type']}'}, files: [UploadFile('document', picked.path, filename: picked.name)]);
+        await api.upload('/host/verification', fields: {
+          'type': '${doc['type']}',
+          if (pos != null) ...{
+            'latitude': '${pos.latitude}',
+            'longitude': '${pos.longitude}',
+            'accuracy': '${pos.accuracy.round()}',
+            'captured_at': takenAt,
+          },
+        }, files: [UploadFile('document', picked.path, filename: picked.name)]);
         if (context.mounted) showSnack(context, 'Uploaded. We will check it shortly.');
         await onChanged();
       } catch (e) {
@@ -277,10 +315,11 @@ class _DocTile extends StatelessWidget {
               child: Wrap(spacing: 8, children: [
                 OutlinedButton.icon(
                   onPressed: () => upload(ImageSource.camera),
-                  icon: const Icon(Icons.photo_camera_outlined),
-                  label: const Text('Take photo'),
+                  icon: Icon(isSelfie ? Icons.camera_front_outlined : Icons.photo_camera_outlined),
+                  label: Text(isSelfie ? (file == null ? 'Take live photo' : 'Take again') : 'Take photo'),
                 ),
-                OutlinedButton.icon(
+                if (!isSelfie)
+                  OutlinedButton.icon(
                   onPressed: () => upload(ImageSource.gallery),
                   icon: const Icon(Icons.photo_library_outlined),
                   label: Text(file == null ? 'Upload' : 'Replace'),
