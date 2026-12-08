@@ -293,14 +293,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 }
 
 class PhoneLoginScreen extends StatefulWidget {
-  const PhoneLoginScreen({super.key});
+  const PhoneLoginScreen({super.key, this.onIdToken, this.title = 'Sign in with phone', this.initialNumber});
+
+  /// When set, the verified Firebase ID token goes here instead of signing in
+  /// (used to verify the mobile number of an account that is already signed in).
+  final Future<void> Function(String idToken)? onIdToken;
+  final String title;
+  final String? initialNumber;
 
   @override
   State<PhoneLoginScreen> createState() => _PhoneLoginScreenState();
 }
 
 class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
-  final _phone = TextEditingController(text: '+91');
+  late final _phone = TextEditingController(text: widget.initialNumber ?? '+91');
   final _code = TextEditingController();
   String? _verificationId;
   int? _resendToken;
@@ -329,7 +335,12 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
     if (_finishing) return; // auto-read and typed code can both arrive
     _finishing = true;
     try {
-      await context.read<Session>().signInWithFirebaseToken(idToken);
+      final onIdToken = widget.onIdToken;
+      if (onIdToken != null) {
+        await onIdToken(idToken);
+      } else {
+        await context.read<Session>().signInWithFirebaseToken(idToken);
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       _finishing = false;
@@ -369,7 +380,7 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sign in with phone')),
+      appBar: AppBar(title: Text(widget.title)),
       body: ListView(padding: const EdgeInsets.all(20), children: [
         if (_verificationId == null) ...[
           const Text('We will text you a 6-digit code.'),

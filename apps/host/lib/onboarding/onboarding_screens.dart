@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
 
 import 'legal_details_screen.dart';
+import 'verify_contacts.dart';
 
 /// Signed in, but not a host yet: the application form.
 class ApplyScreen extends StatefulWidget {
@@ -167,6 +168,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           final docs = (d.kyc['documents'] as List).cast<Map>();
           final payoutState = '${d.payout['verification']}';
           final legalMissing = (d.legal['missing'] as List).cast<String>();
+          final contactsMissing = ((d.legal['contacts_missing'] as List?) ?? const []).cast<String>();
           return RefreshIndicator(
             onRefresh: () async {
               await reload();
@@ -188,12 +190,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ]),
                 ),
               ),
-              const AddPhoneCard(),
+              VerifyContactsCard(missing: contactsMissing, onDone: reload),
+              if (contactsMissing.isEmpty) const AddPhoneCard(),
               const SectionTitle('1. Tax and legal details', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.badge_outlined),
-                  title: const Text('PAN, address, photo ID and host agreement'),
+                  title: const Text('PAN, photo ID, property address and location, host agreement'),
                   subtitle: Text(legalMissing.isEmpty ? 'Done' : 'Still needed: ${legalMissing.join(', ')}'),
                   trailing: legalMissing.isEmpty
                       ? const Icon(Icons.check_circle, color: Brand.greenDeep)
@@ -205,7 +208,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
               const SectionTitle('2. Verify your identity and property', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
-              for (final doc in docs) _DocTile(doc: doc.cast<String, dynamic>(), onChanged: reload),
+              if (contactsMissing.isNotEmpty)
+                const Text('Verify your mobile number and Gmail first.', style: TextStyle(color: Brand.muted))
+              else
+                for (final doc in docs) _DocTile(doc: doc.cast<String, dynamic>(), onChanged: reload),
               const SectionTitle('3. Where your payouts go', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
               Card(
                 child: ListTile(
@@ -274,6 +280,7 @@ class _DocTile extends StatelessWidget {
       try {
         await api.upload('/host/verification', fields: {
           'type': '${doc['type']}',
+          if (doc['side'] != null) 'side': '${doc['side']}',
           if (pos != null) ...{
             'latitude': '${pos.latitude}',
             'longitude': '${pos.longitude}',
@@ -348,6 +355,8 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
   final _account = TextEditingController();
   final _account2 = TextEditingController();
   final _vpa = TextEditingController();
+  final _bankName = TextEditingController();
+  String _accountType = 'savings';
   ApiException? _error;
 
   @override
@@ -392,6 +401,21 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
           const SizedBox(height: 12),
           if (_method == 'bank_account') ...[
             TextField(
+              controller: _bankName,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(labelText: 'Bank name', errorText: _error?.field('bank_name')),
+            ),
+            const SizedBox(height: 12),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'savings', label: Text('Savings')),
+                ButtonSegment(value: 'current', label: Text('Current')),
+              ],
+              selected: {_accountType},
+              onSelectionChanged: (s) => setState(() => _accountType = s.first),
+            ),
+            const SizedBox(height: 12),
+            TextField(
               controller: _ifsc,
               textCapitalization: TextCapitalization.characters,
               decoration: InputDecoration(labelText: 'IFSC', errorText: _error?.field('ifsc')),
@@ -409,6 +433,10 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'Re-enter account number'),
             ),
+            const SizedBox(height: 8),
+            const Text('Also upload a photo of a cancelled cheque or your passbook front page under '
+                '"Verify your identity and property", so we can match the account to you.',
+                style: TextStyle(color: Brand.muted, fontSize: 13)),
           ] else
             TextField(
               controller: _vpa,
@@ -428,6 +456,8 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
                   'account_holder': _holder.text.trim(),
                   if (_method == 'bank_account') ...{
                     'ifsc': _ifsc.text.trim().toUpperCase(),
+                    'bank_name': _bankName.text.trim(),
+                    'account_type': _accountType,
                     'account_number': _account.text.trim(),
                     'account_number_confirmation': _account2.text.trim(),
                   } else
@@ -459,10 +489,15 @@ class VerificationScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Verification documents')),
       body: AsyncView<Map>(
         load: () async => await api.get('/host/verification') as Map,
-        builder: (context, d, reload) => ListView(padding: const EdgeInsets.all(16), children: [
-          for (final doc in (d['documents'] as List).cast<Map>())
-            _DocTile(doc: doc.cast<String, dynamic>(), onChanged: reload),
-        ]),
+        builder: (context, d, reload) {
+          final contactsMissing = ((d['contacts_missing'] as List?) ?? const []).cast<String>();
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            VerifyContactsCard(missing: contactsMissing, onDone: reload),
+            if (contactsMissing.isEmpty)
+              for (final doc in (d['documents'] as List).cast<Map>())
+                _DocTile(doc: doc.cast<String, dynamic>(), onChanged: reload),
+          ]);
+        },
       ),
     );
   }
