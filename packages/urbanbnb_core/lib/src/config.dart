@@ -9,7 +9,11 @@ class AppConfig {
     return i > 0 ? apiBase.substring(0, i) : apiBase;
   }
 
-  static const String supportEmailFallback = 'help@urbanbnb.in';
+  /// Used only until the server answers with the current addresses (GET /app-config).
+  static const String guestSupportEmailFallback = 'care@urbanbnb.in';
+  static const String hostSupportEmailFallback = 'hostsupport@urbanbnb.in';
+
+  static const String partnerPage = 'urbanbnb.in/partner';
 
   /// Firebase project urbanbnb-27620 → Google Cloud → "Web client (auto created
   /// by Google Service)". Google sign-in on Android needs it to return an ID

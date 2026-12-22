@@ -9,10 +9,13 @@ import '../../ui/widgets.dart';
 
 /// Sign in with email, Google or phone. Pops with `true` once signed in.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.title = 'Welcome back', this.subtitle, this.allowPop = true});
+  const LoginScreen({super.key, this.title = 'Welcome back', this.subtitle, this.allowPop = true, this.footer});
   final String title;
   final String? subtitle;
   final bool allowPop;
+
+  /// Shown under "Create an account" (the host app's partner sign-up).
+  final Widget? footer;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -140,6 +143,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: const Text('Create an account'),
               ),
             ]),
+            if (widget.footer != null) widget.footer!,
           ]),
         ),
       ),

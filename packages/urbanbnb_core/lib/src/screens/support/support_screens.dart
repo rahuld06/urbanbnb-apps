@@ -7,6 +7,7 @@ import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../state/session.dart';
 import '../../ui/format.dart';
+import '../../ui/support_email.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 
@@ -21,7 +22,6 @@ class HelpScreen extends StatelessWidget {
     final support = meta?.support ?? const {};
     final phone = support['phone']?.toString();
     final whatsapp = support['whatsapp']?.toString();
-    final email = support['email']?.toString();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Help')),
@@ -60,17 +60,14 @@ class HelpScreen extends StatelessWidget {
                           icon: const Icon(Icons.chat_outlined),
                           label: const Text('WhatsApp'),
                         ),
-                      if (email != null)
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              openUrl(context, 'mailto:$email', external: true),
-                          icon: const Icon(Icons.mail_outline),
-                          label: const Text('Email'),
-                        ),
                     ]),
                   ]),
             ),
           ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: SupportEmailCard(),
         ),
         if (session.signedIn)
           ListTile(

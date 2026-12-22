@@ -218,6 +218,8 @@ class _TripScreenState extends State<TripScreen> {
                 icon: const Icon(Icons.support_agent_rounded),
                 label: const Text('Contact UrbanBnB support'),
               ),
+              const SizedBox(height: 10),
+              const SupportEmailCard(),
               if (['pending_payment', 'requested', 'confirmed'].contains(b.status)) ...[
                 const SizedBox(height: 10),
                 TextButton(

@@ -85,6 +85,7 @@ class Account {
   String? get emergencyPhone => _str(raw['emergency_contact_phone']);
   String get role => '${raw['role'] ?? 'customer'}';
   bool get isHost => role == 'host';
+  bool get isPartner => role == 'partner';
   int get unreadMessages => _int(raw['unread_messages']);
   int get unreadNotifications => _int(raw['unread_notifications']);
   Map<String, bool> get notificationEmails =>
