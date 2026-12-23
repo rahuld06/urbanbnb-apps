@@ -45,8 +45,8 @@ List<Widget> referAndEarn(BuildContext context, Map d) {
 
   return [
     if (code != null) ...[
-      Text('Earn ${rupees(d['reward_inr'])} for each host you bring in, once we have verified them and approved their '
-          'first listing.'),
+      Text('Earn ${rupees(d['reward_inr'])} for each host you bring in, once we have verified them, approved their '
+          'first listing and confirmed the reward.'),
       const SizedBox(height: 12),
       Card(
         child: Padding(
