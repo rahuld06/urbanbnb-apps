@@ -77,6 +77,7 @@ class ProfileScreen extends StatelessWidget {
           title: const Text('Help and support'),
           onTap: () => go(const HelpScreen()),
         ),
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: SupportEmailCard()),
         ListTile(
           leading: const Icon(Icons.home_work_outlined),
           title: Text(a?.isHost == true ? 'Switch to hosting' : 'Become a host'),

@@ -7,6 +7,7 @@ import 'dashboard/dashboard_screen.dart';
 import 'listings/listing_screens.dart';
 import 'menu/menu_screen.dart';
 import 'onboarding/onboarding_screens.dart';
+import 'referrals/refer_screens.dart';
 
 /// Bottom navigation: Today, Bookings, Listings, Inbox, Menu.
 class HostShell extends StatefulWidget {
@@ -23,7 +24,7 @@ int? hostTabFor(String path) {
   }
   if (path.startsWith('/host/listings') || path.startsWith('/host/calendar')) return 2;
   if (path == '/messages') return 3;
-  if (path == '/host/verification' || path.startsWith('/host/payout') || path == '/notifications') return 4;
+  if (path == '/host/verification' || path.startsWith('/host/payout') || path == '/host/referrals' || path == '/notifications') return 4;
   if (path == '/host' || path == '/') return 0;
   return null;
 }
@@ -56,6 +57,9 @@ class _HostShellState extends State<HostShell> {
     // A rejected document: straight to the documents, not just the menu.
     if (path == '/host/verification') {
       nav.push(MaterialPageRoute(builder: (_) => const VerificationScreen()));
+    }
+    if (path == '/host/referrals') {
+      nav.push(MaterialPageRoute(builder: (_) => const ReferHostScreen()));
     }
   }
 

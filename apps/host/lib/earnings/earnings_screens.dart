@@ -131,6 +131,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
                       onPressed: _loadMore,
                       child: Text(_loadingMore ? 'Loading…' : 'Load more')),
                 ),
+              const SupportEmailCard(),
             ]),
           );
         },

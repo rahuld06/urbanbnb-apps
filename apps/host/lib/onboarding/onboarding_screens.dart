@@ -3,6 +3,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
 
+import '../partner/partner_screens.dart';
+import '../referrals/referral_code_field.dart';
+import '../referrals/saved_referral.dart';
 import 'legal_details_screen.dart';
 import 'verify_contacts.dart';
 
@@ -19,6 +22,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
   final _bio = TextEditingController();
   final _gstin = TextEditingController();
   final _phone = TextEditingController();
+  final _referral = TextEditingController();
   ApiException? _error;
 
   @override
@@ -84,6 +88,8 @@ class _ApplyScreenState extends State<ApplyScreen> {
             errorText: _error?.field('gstin'),
           ),
         ),
+        const SizedBox(height: 12),
+        ReferralCodeField(controller: _referral, errorText: _error?.field('referral_code')),
         if (_error != null && _error!.fieldErrors.isEmpty)
           Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!.message, style: const TextStyle(color: Brand.danger))),
         const SizedBox(height: 24),
@@ -92,18 +98,26 @@ class _ApplyScreenState extends State<ApplyScreen> {
           onPressed: () async {
             setState(() => _error = null);
             try {
-              await session.api.post('/customer/host-application', {
+              await session.api.post('/host/register', {
                 'display_name': _name.text.trim(),
                 if (_bio.text.trim().isNotEmpty) 'bio': _bio.text.trim(),
                 if (_gstin.text.trim().isNotEmpty) 'gstin': _gstin.text.trim().toUpperCase(),
                 if (needsPhone) 'phone': _phone.text.trim(),
+                if (_referral.text.trim().isNotEmpty) 'referral_code': _referral.text.trim(),
               });
+              await SavedReferral.clear();
               // The old token only allowed guest actions; get one that includes hosting.
               await session.refreshToken();
             } on ApiException catch (e) {
               setState(() => _error = e);
             }
           },
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: () =>
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerSignUpScreen())),
+          child: const Text('No place to list? Become a freelancer partner'),
         ),
       ]),
     );
@@ -230,6 +244,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   },
                 ),
               ),
+              const SizedBox(height: 16),
+              const SupportEmailCard(),
               const SizedBox(height: 24),
             ]),
           );
@@ -472,6 +488,8 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
               }
             },
           ),
+          const SizedBox(height: 20),
+          const SupportEmailCard(),
         ]),
       ),
     );
@@ -496,6 +514,7 @@ class VerificationScreen extends StatelessWidget {
             if (contactsMissing.isEmpty)
               for (final doc in (d['documents'] as List).cast<Map>())
                 _DocTile(doc: doc.cast<String, dynamic>(), onChanged: reload),
+            const SupportEmailCard(),
           ]);
         },
       ),
