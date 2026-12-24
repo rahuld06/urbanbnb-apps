@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../api/api_client.dart';
+import '../config.dart';
 import '../models/models.dart';
 import 'push.dart';
 import 'social_auth.dart';
@@ -12,21 +13,31 @@ import 'social_auth.dart';
 /// Who is signed in, their token, and the shared pick-lists (meta).
 /// One instance per app, provided at the root.
 class Session extends ChangeNotifier {
-  Session({required this.appName, ApiClient? api}) : api = api ?? ApiClient() {
+  Session({required this.appName, this.hostApp = false, ApiClient? api}) : api = api ?? ApiClient() {
     this.api.onUnauthorized = _handleUnauthorized;
   }
 
   /// Shown to the server as the device name, e.g. "UrbanBnB Host · android".
   final String appName;
+
+  /// The host app, used by hosts and freelancer partners: they have their own support inbox.
+  final bool hostApp;
   final ApiClient api;
   final _storage = const FlutterSecureStorage();
   static const _tokenKey = 'urbanbnb_token';
 
   Account? account;
   Meta? meta;
+  Map<String, dynamic> _appConfig = const {};
   bool ready = false;
 
   bool get signedIn => api.token != null && account != null;
+
+  String get supportEmail {
+    final email = _appConfig[hostApp ? 'host_support_email' : 'guest_support_email']?.toString() ?? '';
+    if (email.isNotEmpty) return email;
+    return hostApp ? AppConfig.hostSupportEmailFallback : AppConfig.guestSupportEmailFallback;
+  }
 
   String get _device => '$appName · ${Platform.operatingSystem}';
 
@@ -37,7 +48,7 @@ class Session extends ChangeNotifier {
     } catch (_) {
       api.token = null;
     }
-    await Future.wait([loadMeta(), if (api.token != null) refreshAccount(silent: true)]);
+    await Future.wait([loadMeta(), loadAppConfig(), if (api.token != null) refreshAccount(silent: true)]);
     ready = true;
     notifyListeners();
     if (signedIn) unawaited(PushNotifications.register(api));
@@ -48,6 +59,15 @@ class Session extends ChangeNotifier {
       meta = Meta((await api.get('/meta') as Map).cast<String, dynamic>());
     } catch (_) {
       meta ??= Meta(const {});
+    }
+    notifyListeners();
+  }
+
+  Future<void> loadAppConfig() async {
+    try {
+      _appConfig = (await api.get('/app-config') as Map).cast<String, dynamic>();
+    } catch (_) {
+      return; // the built-in addresses stay
     }
     notifyListeners();
   }
@@ -89,6 +109,11 @@ class Session extends ChangeNotifier {
         .cast<String, dynamic>();
     await _accept(res);
     return res;
+  }
+
+  /// Freelancer partner sign-up. The server answers with a token for the new partner account.
+  Future<void> registerPartner(Map<String, dynamic> details) async {
+    await _accept(await api.post('/partner/register', {...details, 'device_name': _device}));
   }
 
   Future<void> forgotPassword(String email) => api.post('/auth/forgot-password', {'email': email.trim()});

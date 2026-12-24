@@ -5,6 +5,7 @@ import 'package:urbanbnb_core/urbanbnb_core.dart';
 import '../calendar/calendar_screens.dart';
 import '../earnings/earnings_screens.dart';
 import '../onboarding/onboarding_screens.dart';
+import '../referrals/refer_screens.dart';
 
 class MenuScreen extends StatelessWidget {
   const MenuScreen({super.key});
@@ -49,6 +50,11 @@ class MenuScreen extends StatelessWidget {
             leading: const Icon(Icons.insights_outlined),
             title: const Text('Performance'),
             onTap: () => go(const AnalyticsScreen())),
+        ListTile(
+            leading: const Icon(Icons.card_giftcard_rounded),
+            title: const Text('Refer a Host'),
+            subtitle: const Text('Share your code and earn'),
+            onTap: () => go(const ReferHostScreen())),
         const _Header('Hosting'),
         ListTile(
             leading: const Icon(Icons.sync_rounded),
@@ -85,6 +91,9 @@ class MenuScreen extends StatelessWidget {
             leading: const Icon(Icons.help_outline_rounded),
             title: const Text('Help and support'),
             onTap: () => go(const HelpScreen())),
+        const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: SupportEmailCard()),
         ListTile(
           leading: const Icon(Icons.logout_rounded),
           title: const Text('Sign out'),

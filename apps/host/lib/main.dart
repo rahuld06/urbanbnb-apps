@@ -4,13 +4,20 @@ import 'package:urbanbnb_core/urbanbnb_core.dart';
 
 import 'firebase_options.dart';
 import 'onboarding/onboarding_screens.dart';
+import 'partner/partner_screens.dart';
+import 'referrals/saved_referral.dart';
 import 'shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SocialAuth.init(() => DefaultFirebaseOptions.currentPlatform);
 
-  final session = Session(appName: 'UrbanBnB Host');
+  // Opened from https://urbanbnb.in/host?ref=CODE, now or later while running.
+  final binding = WidgetsBinding.instance..addObserver(ReferralLinkObserver());
+  final link = Uri.tryParse(binding.platformDispatcher.defaultRouteName);
+  if (link != null) await SavedReferral.saveFrom(link);
+
+  final session = Session(appName: 'UrbanBnB Host', hostApp: true);
   runApp(ChangeNotifierProvider.value(value: session, child: const HostApp()));
   await session.start();
 }
@@ -27,12 +34,14 @@ class HostApp extends StatelessWidget {
       navigatorKey: pushNavigatorKey,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
-      home: const _Gate(),
+      // A referral link is not a screen: whatever address opened the app, start at the gate.
+      onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const _Gate()),
+      onGenerateInitialRoutes: (_) => [MaterialPageRoute(builder: (_) => const _Gate())],
     );
   }
 }
 
-/// Decides where a host lands: sign in → apply → onboarding (pending) → dashboard.
+/// Decides where a host lands: sign in → partner tabs, or apply → onboarding (pending) → dashboard.
 class _Gate extends StatelessWidget {
   const _Gate();
 
@@ -43,12 +52,18 @@ class _Gate extends StatelessWidget {
       return Scaffold(body: Center(child: Image.asset('assets/logo.png', package: 'urbanbnb_core', width: 200)));
     }
     if (!session.signedIn) {
-      return const LoginScreen(
+      return LoginScreen(
         title: 'UrbanBnB Host',
         subtitle: 'Sign in to manage your place, bookings and payouts.',
         allowPop: false,
+        footer: TextButton(
+          onPressed: () =>
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerSignUpScreen())),
+          child: const Text('Work with us as a freelancer partner'),
+        ),
       );
     }
+    if (session.account!.isPartner) return const PartnerShell();
     final host = session.account!.host;
     if (host == null) return const ApplyScreen();
     if (!host.isApproved) return const OnboardingScreen();

@@ -4,6 +4,7 @@ import 'package:urbanbnb_core/urbanbnb_core.dart';
 
 import '../bookings/bookings_screens.dart';
 import '../onboarding/onboarding_screens.dart';
+import '../referrals/refer_screens.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, required this.onOpenTab});
@@ -108,6 +109,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     icon: Icons.home_work_outlined,
                   ),
                 ],
+              ),
+              Card(
+                margin: const EdgeInsets.only(top: 12),
+                child: ListTile(
+                  leading: const Icon(Icons.card_giftcard_rounded, color: Brand.greenDeep),
+                  title: const Text('Refer a Host'),
+                  subtitle: const Text('Share your code and earn for each new host'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferHostScreen())),
+                ),
               ),
               SectionTitle(
                 t.requests.isEmpty ? 'No requests waiting' : 'Requests to answer (${t.requests.length})',
