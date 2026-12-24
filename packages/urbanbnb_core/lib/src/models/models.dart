@@ -153,6 +153,18 @@ class Listing {
   Map<String, dynamic> get host => _map(raw['host']);
   String get hostName => '${host['name'] ?? 'Host'}';
   bool get hostVerified => _bool(host['is_identity_verified']);
+
+  /// Bookable rooms. Empty when the whole place is booked as one.
+  List<ListingUnit> get units => _list(raw['units']).map(ListingUnit.new).toList();
+}
+
+class ListingUnit {
+  ListingUnit(this.raw);
+  final Map<String, dynamic> raw;
+  int get id => _int(raw['id']);
+  String get name => '${raw['name'] ?? 'Room'}';
+  int get maxGuests => _int(raw['max_guests']);
+  int get nightlyPriceMinor => _int(raw['nightly_price_minor']);
 }
 
 class Escrow {
@@ -180,6 +192,7 @@ class Booking {
   DateTime get checkOut => DateTime.parse('${raw['check_out']}');
   int get nights => _int(raw['nights']);
   int get guests => _int(raw['guests']);
+  int? get unitId => _intN(raw['unit_id']);
   int get nightlyRateMinor => _int(raw['nightly_rate_minor']);
   int get subtotalMinor => _int(raw['subtotal_minor']);
   int get cleaningFeeMinor => _int(raw['cleaning_fee_minor']);
