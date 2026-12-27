@@ -120,6 +120,9 @@ class _ThreadScreenState extends State<ThreadScreen> {
   ThreadSummary? _thread;
   Object? _error;
   bool _sending = false;
+
+  /// Your message while the server has not answered yet.
+  ChatMessage? _outgoing;
   Timer? _poll;
 
   @override
@@ -166,12 +169,25 @@ class _ThreadScreenState extends State<ThreadScreen> {
   Future<void> _send() async {
     final text = _text.text.trim();
     if (text.isEmpty || _thread == null || _sending) return;
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _outgoing = ChatMessage({'body': text, 'mine': true});
+    });
+    _text.clear();
+    _toBottom();
     try {
       final res = (await context.read<Session>().api.post('/messages/${_thread!.id}', {'body': text}) as Map);
-      _text.clear();
+      if (!mounted) return;
+      final sent = ChatMessage((res['message'] as Map).cast<String, dynamic>());
+      // The 15-second refresh may have brought it already.
+      if (_thread!.messages.every((m) => m.id != sent.id)) {
+        _thread = ThreadSummary({
+          ..._thread!.raw,
+          'messages': [...?(_thread!.raw['messages'] as List?), sent.raw],
+        });
+      }
       final warning = res['warning'];
-      if (warning is String && warning.isNotEmpty && mounted) {
+      if (warning is String && warning.isNotEmpty) {
         showDialog(
           context: context,
           builder: (c) => AlertDialog(
@@ -181,11 +197,18 @@ class _ThreadScreenState extends State<ThreadScreen> {
           ),
         );
       }
-      await _load(quiet: true);
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e), error: true);
+      if (!mounted) return;
+      // Back in the box, before anything typed since.
+      _text.text = _text.text.isEmpty ? text : '$text\n${_text.text}';
+      showSnack(context, errorText(e), error: true);
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _outgoing = null;
+        });
+      }
     }
   }
 
@@ -263,6 +286,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
   @override
   Widget build(BuildContext context) {
     final t = _thread;
+    final messages = [...?t?.messages, if (_outgoing != null) _outgoing!];
     return Scaffold(
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -278,7 +302,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
               ? const _ChatSkeleton()
               : Column(children: [
                   Expanded(
-                    child: t.messages.isEmpty
+                    child: messages.isEmpty
                         ? const EmptyState(
                             icon: Icons.waving_hand_outlined,
                             title: 'Say hello',
@@ -287,8 +311,8 @@ class _ThreadScreenState extends State<ThreadScreen> {
                         : ListView.builder(
                             controller: _scroll,
                             padding: const EdgeInsets.all(12),
-                            itemCount: t.messages.length,
-                            itemBuilder: (context, i) => _Bubble(t.messages[i]),
+                            itemCount: messages.length,
+                            itemBuilder: (context, i) => _Bubble(messages[i]),
                           ),
                   ),
                   if (t.isClosed)
@@ -438,7 +462,7 @@ class _Bubble extends StatelessWidget {
           const SizedBox(height: 4),
           Row(mainAxisSize: MainAxisSize.min, children: [
             if (m.flagged) const Icon(Icons.flag_outlined, size: 12, color: Brand.vault),
-            Text(m.createdAt != null ? dateTime(m.createdAt!) : '', style: const TextStyle(fontSize: 10, color: Brand.muted)),
+            Text(m.createdAt != null ? dateTime(m.createdAt!) : 'Sending…', style: const TextStyle(fontSize: 10, color: Brand.muted)),
           ]),
         ]),
       ),
