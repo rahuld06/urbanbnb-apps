@@ -88,9 +88,9 @@ class _EarningsScreenState extends State<EarningsScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              const Text(
-                  'Payouts are automatic: 24 hours after each check-in, if the guest has not reported a problem.',
-                  style: TextStyle(color: Brand.muted, fontSize: 12)),
+              Text(
+                  'Payouts are automatic: ${s['payout_timing'] ?? '24 hours after check-out'}, if the guest has not reported a problem.',
+                  style: const TextStyle(color: Brand.muted, fontSize: 12)),
               const SectionTitle('Statement',
                   padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
               if (_rows.isEmpty)

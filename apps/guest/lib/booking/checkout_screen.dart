@@ -14,12 +14,19 @@ class CheckoutScreen extends StatefulWidget {
     required this.listing,
     required this.dates,
     required this.adults,
+    this.unitId,
     this.children = 0,
     this.infants = 0,
     this.pets = 0,
+    this.unpaid,
   });
   final Listing listing;
   final DateTimeRange dates;
+  final int? unitId;
+
+  /// An existing booking still waiting for payment: pay for it instead of
+  /// creating a new one (its dates are already held).
+  final Booking? unpaid;
   final int adults;
   final int children;
   final int infants;
@@ -54,7 +61,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _onSuccess);
     _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _onError);
     _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, (_) {});
-    _loadQuote();
+    final unpaid = widget.unpaid;
+    if (unpaid != null) {
+      // Already priced, and it holds its own nights (a fresh quote would call
+      // them taken). Show what it will charge.
+      _booking = unpaid;
+      _quote = Quote({...unpaid.raw, 'available': true});
+    } else {
+      _loadQuote();
+    }
   }
 
   @override
@@ -68,7 +83,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final res = await _api.get('/listings/${widget.listing.id}/quote',
           query: {
             'check_in': ymd(widget.dates.start),
-            'check_out': ymd(widget.dates.end)
+            'check_out': ymd(widget.dates.end),
+            'guests': '${widget.totalGuests}',
+            if (widget.unitId != null) 'unit_id': '${widget.unitId}',
           });
       setState(() => _quote = Quote((res as Map).cast<String, dynamic>()));
     } catch (e) {
@@ -79,16 +96,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _pay() async {
     setState(() => _paying = true);
     try {
-      final res = (await _api.post('/customer/bookings', {
-        'listing_id': widget.listing.id,
-        'check_in': ymd(widget.dates.start),
-        'check_out': ymd(widget.dates.end),
-        'guests': widget.totalGuests,
-        'adults': widget.adults,
-        if (widget.children > 0) 'children': widget.children,
-        if (widget.infants > 0) 'infants': widget.infants,
-        if (widget.pets > 0) 'pets': widget.pets,
-      }) as Map)
+      // A retry pays for the booking already made (same order, same held
+      // dates). Creating a second one would clash with the first's hold.
+      final existing = _booking;
+      final res = (await (existing != null
+              ? _api.post('/customer/bookings/${existing.reference}/payment')
+              : _api.post('/customer/bookings', {
+                  'listing_id': widget.listing.id,
+                  'check_in': ymd(widget.dates.start),
+                  'check_out': ymd(widget.dates.end),
+                  'guests': widget.totalGuests,
+                  'adults': widget.adults,
+                  if (widget.unitId != null) 'unit_id': widget.unitId,
+                  if (widget.children > 0) 'children': widget.children,
+                  if (widget.infants > 0) 'infants': widget.infants,
+                  if (widget.pets > 0) 'pets': widget.pets,
+                })) as Map)
           .cast<String, dynamic>();
 
       final bookingJson = (res['booking'] as Map).cast<String, dynamic>();

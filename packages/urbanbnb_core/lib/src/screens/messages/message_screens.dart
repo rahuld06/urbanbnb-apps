@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../api/api_client.dart';
+import '../../config.dart';
 import '../../models/models.dart';
 import '../../state/session.dart';
 import '../../ui/format.dart';
@@ -329,8 +330,31 @@ class _Bubble extends StatelessWidget {
   const _Bubble(this.m);
   final ChatMessage m;
 
+  /// The arrival guide sent on confirmation: a card, with our own links tappable.
+  Widget _guide(BuildContext context) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Brand.shell, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final line in m.body.split('\n'))
+            if (line.startsWith('${AppConfig.webBase}/') || line.startsWith('https://www.google.com/maps/'))
+              InkWell(
+                onTap: () => openUrl(context, line, external: true),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(line,
+                      style: const TextStyle(color: Brand.greenDeep, decoration: TextDecoration.underline)),
+                ),
+              )
+            else
+              SelectableText(line, style: const TextStyle(color: Brand.body)),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
+    if (m.isSystem && m.body.contains('\n')) return _guide(context);
     if (m.isSystem) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),

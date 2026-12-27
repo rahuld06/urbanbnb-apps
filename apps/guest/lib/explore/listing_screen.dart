@@ -43,6 +43,11 @@ class _ListingScreenState extends State<ListingScreen> {
   Quote? _quote;
   bool _quoting = false;
   int _photo = 0;
+  int? _unitId;
+
+  ListingUnit? get _unit =>
+      _listing?.units.where((u) => u.id == _unitId).firstOrNull;
+  bool get _needsRoom => (_listing?.units.isNotEmpty ?? false) && _unit == null;
 
   Api get _api => Api(context.read<Session>().api);
 
@@ -70,8 +75,11 @@ class _ListingScreenState extends State<ListingScreen> {
       setState(() {
         _listing = l;
         _error = null;
-        if (_totalGuests > l.maxGuests) {
-          _adults = l.maxGuests;
+        // One room: nothing to choose.
+        if (l.units.length == 1) _unitId = l.units.first.id;
+        final max = _unit?.maxGuests ?? l.maxGuests;
+        if (_totalGuests > max) {
+          _adults = max;
           _children = 0;
         }
       });
@@ -94,8 +102,8 @@ class _ListingScreenState extends State<ListingScreen> {
 
   Future<void> _loadAvailability() async {
     try {
-      final res = await _api.c
-          .get('/listings/${widget.listingId}/availability') as Map;
+      final res = await _api.c.get('/listings/${widget.listingId}/availability',
+          query: {if (_unitId != null) 'unit_id': '$_unitId'}) as Map;
       if (mounted) {
         setState(() => _unavailable =
             (res['unavailable'] as List).map((e) => '$e').toSet());
@@ -105,12 +113,16 @@ class _ListingScreenState extends State<ListingScreen> {
 
   Future<void> _getQuote() async {
     if (_dates == null) return;
+    // The server prices a room, not the whole property, once rooms exist.
+    if (_needsRoom) return setState(() => _quote = null);
     setState(() => _quoting = true);
     try {
       final res = await _api.c.get('/listings/${widget.listingId}/quote',
           query: {
             'check_in': ymd(_dates!.start),
-            'check_out': ymd(_dates!.end)
+            'check_out': ymd(_dates!.end),
+            'guests': '$_totalGuests',
+            if (_unitId != null) 'unit_id': '$_unitId',
           });
       if (mounted) {
         setState(() => _quote = Quote((res as Map).cast<String, dynamic>()));
@@ -153,7 +165,7 @@ class _ListingScreenState extends State<ListingScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => _GuestPickerSheet(
-        maxGuests: l.maxGuests,
+        maxGuests: _unit?.maxGuests ?? l.maxGuests,
         adults: _adults,
         children: _children,
         infants: _infants,
@@ -166,10 +178,27 @@ class _ListingScreenState extends State<ListingScreen> {
         }),
       ),
     );
+    _getQuote();
+  }
+
+  void _pickRoom(ListingUnit u) {
+    setState(() {
+      _unitId = u.id;
+      if (_totalGuests > u.maxGuests) {
+        _adults = u.maxGuests;
+        _children = 0;
+      }
+    });
+    _loadAvailability();
+    _getQuote();
   }
 
   Future<void> _reserve() async {
     final l = _listing!;
+    if (_needsRoom) {
+      showSnack(context, 'Choose a room first.', error: true);
+      return;
+    }
     if (_dates == null) return _pickDates();
     if (!await requireSignIn(context, reason: 'Sign in to book this stay.')) {
       return;
@@ -181,6 +210,7 @@ class _ListingScreenState extends State<ListingScreen> {
           builder: (_) => CheckoutScreen(
                 listing: l,
                 dates: _dates!,
+                unitId: _unitId,
                 adults: _adults,
                 children: _children,
                 infants: _infants,
@@ -280,6 +310,24 @@ class _ListingScreenState extends State<ListingScreen> {
                   const Text('New on UrbanBnB',
                       style: TextStyle(fontWeight: FontWeight.w700)),
               ]),
+              if (l.units.length > 1) ...[
+                const Divider(height: 32),
+                const Text('Choose a room',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                for (final u in l.units)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                        u.id == _unitId
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                        color: u.id == _unitId ? Brand.greenDeep : Brand.muted),
+                    title: Text(u.name),
+                    subtitle: Text(
+                        'Up to ${plural(u.maxGuests, 'guest')} · ${money(u.nightlyPriceMinor)} night'),
+                    onTap: () => _pickRoom(u),
+                  ),
+              ],
               const Divider(height: 32),
               Row(children: [
                 const CircleAvatar(

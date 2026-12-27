@@ -3,6 +3,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
 
+import '../booking/checkout_screen.dart';
+
 /// One booking: status, address, money, and everything the guest can do with it.
 class TripScreen extends StatefulWidget {
   const TripScreen({super.key, required this.reference});
@@ -209,6 +211,26 @@ class _TripScreenState extends State<TripScreen> {
                   },
                   icon: const Icon(Icons.report_gmailerrorred_outlined),
                   label: const Text('Report a problem with the stay'),
+                ),
+              ],
+              if (b.status == 'pending_payment' && b.listing != null) ...[
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: () async {
+                    await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => CheckoutScreen(
+                                  listing: b.listing!,
+                                  dates: DateTimeRange(start: b.checkIn, end: b.checkOut),
+                                  adults: b.guests,
+                                  unitId: b.unitId,
+                                  unpaid: b,
+                                )));
+                    reload();
+                  },
+                  icon: const Icon(Icons.lock_outline_rounded),
+                  label: Text('Finish paying ${money(b.totalMinor)}'),
                 ),
               ],
               const SizedBox(height: 10),
