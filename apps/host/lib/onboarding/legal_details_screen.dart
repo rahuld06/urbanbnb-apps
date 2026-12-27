@@ -106,6 +106,11 @@ class _LegalDetailsScreenState extends State<LegalDetailsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Tax and legal details')),
       body: AsyncView<Map>(
+        skeleton: const SkeletonList(padding: EdgeInsets.all(20), children: [
+          SkeletonText(lines: 3),
+          SkeletonTitle(),
+          SkeletonRepeat(7, Padding(padding: EdgeInsets.only(bottom: 12), child: SkeletonBox.field())),
+        ]),
         load: () async => await api.get('/host/legal-details') as Map,
         builder: (context, d, reload) {
           _fill(d);

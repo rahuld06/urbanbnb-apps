@@ -186,8 +186,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
             ),
             if (_items.isEmpty && _loading)
-              const SliverFillRemaining(
-                  child: Center(child: CircularProgressIndicator()))
+              const SliverPadding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 96),
+                sliver: SliverToBoxAdapter(
+                  child: Skeleton(
+                    child: Column(children: [
+                      ListingCardSkeleton(),
+                      SizedBox(height: 20),
+                      ListingCardSkeleton(),
+                      SizedBox(height: 20),
+                      ListingCardSkeleton(),
+                    ]),
+                  ),
+                ),
+              )
             else if (_items.isEmpty && _error != null)
               SliverFillRemaining(
                   child: ErrorRetry(
@@ -217,9 +229,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   separatorBuilder: (_, __) => const SizedBox(height: 20),
                   itemBuilder: (context, i) {
                     if (i >= _items.length) {
-                      return const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Center(child: CircularProgressIndicator()));
+                      return const Skeleton(child: ListingCardSkeleton());
                     }
                     return ListingCard(listing: _items[i], query: _q);
                   },
@@ -326,6 +336,27 @@ class ListingCard extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// The same shape as [ListingCard], shown while stays load.
+class ListingCardSkeleton extends StatelessWidget {
+  const ListingCardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(aspectRatio: 4 / 3, child: SkeletonBox(radius: 16)),
+            SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: SkeletonText(width: 200, size: 16)),
+              SkeletonText(width: 40),
+            ]),
+            SkeletonText(width: 160),
+            SkeletonText(width: 140),
+            SizedBox(height: 4),
+            SkeletonText(width: 100),
+          ]);
 }
 
 // ---------------------------------------------------------------------------

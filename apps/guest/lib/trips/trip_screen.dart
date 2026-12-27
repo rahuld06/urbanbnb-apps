@@ -95,6 +95,24 @@ class _TripScreenState extends State<TripScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.reference)),
       body: AsyncView<Booking>(
+        skeleton: const SkeletonList(children: [
+          AspectRatio(aspectRatio: 16 / 9, child: SkeletonBox(radius: 16)),
+          SizedBox(height: 12),
+          SkeletonText(width: 240, size: 22, lineHeight: 1.27),
+          SkeletonText(width: 140),
+          SizedBox(height: 10),
+          SkeletonChip(),
+          SizedBox(height: 8),
+          SkeletonText(lines: 2),
+          Divider(height: 28),
+          SkeletonRepeat(4, SkeletonInfoRow()),
+          Divider(height: 28),
+          SkeletonRepeat(5, SkeletonInfoRow()),
+          SizedBox(height: 20),
+          SkeletonBox.button(),
+          SizedBox(height: 10),
+          SkeletonBox.button(),
+        ]),
         key: _key,
         load: _load,
         builder: (context, b, reload) {

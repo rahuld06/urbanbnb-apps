@@ -24,6 +24,10 @@ class SavedScreen extends StatelessWidget {
               action: FilledButton(onPressed: () => requireSignIn(context), child: const Text('Sign in')),
             )
           : AsyncView<List<Listing>>(
+              skeleton: SkeletonList(
+                separator: const SizedBox(height: 20),
+                children: List.filled(3, const ListingCardSkeleton()),
+              ),
               key: ValueKey('${wishlist.version}-${session.account?.id}'),
               load: () async => PageResult.parse(await session.api.get('/customer/wishlist'), Listing.new).items,
               builder: (context, items, reload) => items.isEmpty

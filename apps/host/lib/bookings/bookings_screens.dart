@@ -46,6 +46,7 @@ class _BookingListState extends State<_BookingList> with AutomaticKeepAliveClien
     super.build(context);
     final api = context.read<Session>().api;
     return AsyncView<List<Booking>>(
+      skeleton: SkeletonList(children: List.filled(7, const HostBookingCardSkeleton())),
       load: () async => PageResult.parse(await api.get('/host/bookings', query: {'filter': widget.filter}), Booking.new).items,
       builder: (context, items, reload) => items.isEmpty
           ? RefreshIndicator(
@@ -108,6 +109,30 @@ class HostBookingCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The same shape as [HostBookingCard], shown while bookings load.
+class HostBookingCardSkeleton extends StatelessWidget {
+  const HostBookingCardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Card(
+        margin: EdgeInsets.only(bottom: 10),
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Row(children: [
+            SkeletonBox(width: 64, height: 64),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [Expanded(child: SkeletonText(width: 110)), SkeletonChip()]),
+                SkeletonText(width: 170),
+                SkeletonText(width: 150, size: 13),
+              ]),
+            ),
+          ]),
+        ),
+      );
 }
 
 class HostBookingScreen extends StatefulWidget {
@@ -196,6 +221,27 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.reference)),
       body: AsyncView<Booking>(
+        skeleton: const SkeletonList(children: [
+          Row(children: [
+            SkeletonBox(width: 48, height: 48, radius: 24),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SkeletonText(width: 140, size: 18),
+                SkeletonText(width: 110),
+              ]),
+            ),
+            SkeletonChip(),
+          ]),
+          Divider(height: 28),
+          SkeletonRepeat(5, SkeletonInfoRow()),
+          Divider(height: 28),
+          SkeletonRepeat(5, SkeletonInfoRow()),
+          SizedBox(height: 20),
+          SkeletonBox.button(),
+          SizedBox(height: 10),
+          SkeletonBox.button(),
+        ]),
         key: _key,
         load: _load,
         builder: (context, b, reload) {

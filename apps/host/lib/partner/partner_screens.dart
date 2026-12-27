@@ -49,6 +49,11 @@ class _PartnerShellState extends State<PartnerShell> {
         ],
       ),
       body: AsyncView<Map>(
+        skeleton: SkeletonList(children: [
+          const Card(child: SkeletonTile(trailing: SkeletonChip())),
+          const SizedBox(height: 12),
+          ...(_tab == 0 ? referAndEarnSkeleton : _payoutsSkeleton),
+        ]),
         load: () async => await session.api.get('/partner/dashboard') as Map,
         builder: (context, d, reload) => RefreshIndicator(
           onRefresh: reload,
@@ -71,6 +76,16 @@ class _PartnerShellState extends State<PartnerShell> {
       ),
     );
   }
+
+  static const _payoutsSkeleton = <Widget>[
+    SkeletonStat(),
+    Row(children: [Expanded(child: SkeletonStat()), SizedBox(width: 8), Expanded(child: SkeletonStat())]),
+    SizedBox(height: 12),
+    SkeletonText(width: 240),
+    SkeletonTitle(),
+    Card(margin: EdgeInsets.only(bottom: 8), child: SkeletonTile(trailing: SkeletonText(width: 60))),
+    Card(margin: EdgeInsets.only(bottom: 8), child: SkeletonTile(trailing: SkeletonText(width: 60))),
+  ];
 
   List<Widget> _payouts(Map d) {
     final rewards = (d['referrals'] as List? ?? const []).cast<Map>().where((r) => r['status'] == 'rewarded').toList();

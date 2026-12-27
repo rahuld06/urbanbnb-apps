@@ -324,6 +324,21 @@ class _CalendarSyncScreenState extends State<CalendarSyncScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Calendar sync')),
       body: AsyncView<List<Map>>(
+        skeleton: const SkeletonList(children: [
+          SkeletonText(lines: 3),
+          SizedBox(height: 12),
+          SkeletonRepeat(3, Card(
+              margin: EdgeInsets.only(bottom: 12),
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SkeletonText(width: 170),
+                  SizedBox(height: 48, child: Center(widthFactor: 1, child: SkeletonText(width: 230))),
+                  SkeletonTile(leading: 24, contentPadding: EdgeInsets.zero),
+                ]),
+              ),
+            )),
+        ]),
         key: _key,
         load: () async => ((await _api.get('/host/calendar-feeds') as Map)['data'] as List).cast<Map>(),
         builder: (context, listings, reload) => listings.isEmpty

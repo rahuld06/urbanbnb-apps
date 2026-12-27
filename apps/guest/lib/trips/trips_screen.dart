@@ -64,7 +64,13 @@ class _TripsScreenState extends State<TripsScreen> {
     } else if (_all == null && _error != null) {
       body = ErrorRetry(message: errorText(_error!), onRetry: _load);
     } else if (_all == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = _tabs(List.filled(
+          3,
+          SkeletonList(
+            separator: const SizedBox(height: 12),
+            children: List.filled(
+                6, const SkeletonPhotoCard(photoHeight: 110, lines: 3)),
+          )));
     } else {
       final upcoming = _all!
           .where((b) => b.isUpcoming || b.status == 'checked_in')
@@ -72,32 +78,20 @@ class _TripsScreenState extends State<TripsScreen> {
         ..sort((a, b) => a.checkIn.compareTo(b.checkIn));
       final past = _all!.where((b) => b.status == 'completed').toList();
       final cancelled = _all!.where((b) => b.isCancelled).toList();
-      body = DefaultTabController(
-        length: 3,
-        child: Column(children: [
-          const TabBar(tabs: [
-            Tab(text: 'Upcoming'),
-            Tab(text: 'Past'),
-            Tab(text: 'Cancelled')
-          ]),
-          Expanded(
-            child: TabBarView(children: [
-              _TripList(
-                  trips: upcoming,
-                  onRefresh: _load,
-                  empty: 'No upcoming trips. Time to plan one?'),
-              _TripList(
-                  trips: past,
-                  onRefresh: _load,
-                  empty: 'Trips you have finished appear here.'),
-              _TripList(
-                  trips: cancelled,
-                  onRefresh: _load,
-                  empty: 'Nothing cancelled.'),
-            ]),
-          ),
-        ]),
-      );
+      body = _tabs([
+        _TripList(
+            trips: upcoming,
+            onRefresh: _load,
+            empty: 'No upcoming trips. Time to plan one?'),
+        _TripList(
+            trips: past,
+            onRefresh: _load,
+            empty: 'Trips you have finished appear here.'),
+        _TripList(
+            trips: cancelled,
+            onRefresh: _load,
+            empty: 'Nothing cancelled.'),
+      ]);
     }
 
     return Scaffold(
@@ -105,6 +99,19 @@ class _TripsScreenState extends State<TripsScreen> {
       body: body,
     );
   }
+
+  /// The tabs show while trips load too, so they do not jump into place.
+  Widget _tabs(List<Widget> pages) => DefaultTabController(
+        length: 3,
+        child: Column(children: [
+          const TabBar(tabs: [
+            Tab(text: 'Upcoming'),
+            Tab(text: 'Past'),
+            Tab(text: 'Cancelled')
+          ]),
+          Expanded(child: TabBarView(children: pages)),
+        ]),
+      );
 }
 
 class _TripList extends StatelessWidget {

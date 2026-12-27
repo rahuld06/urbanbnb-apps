@@ -223,11 +223,10 @@ class _ListingScreenState extends State<ListingScreen> {
   Widget build(BuildContext context) {
     final l = _listing;
     if (l == null) {
+      if (_error == null) return const _ListingSkeleton();
       return Scaffold(
         appBar: AppBar(),
-        body: _error != null
-            ? ErrorRetry(message: errorText(_error!), onRetry: _load)
-            : const Center(child: CircularProgressIndicator()),
+        body: ErrorRetry(message: errorText(_error!), onRetry: _load),
       );
     }
     final meta = context.watch<Session>().meta;
@@ -493,6 +492,72 @@ class _ListingScreenState extends State<ListingScreen> {
 // ---------------------------------------------------------------------------
 // Guest picker bottom sheet (used from listing bottom bar)
 // ---------------------------------------------------------------------------
+
+/// The listing page while it loads: photo, title, details, and the bar with the price.
+class _ListingSkeleton extends StatelessWidget {
+  const _ListingSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(backgroundColor: Colors.transparent),
+        body: SkeletonList(padding: EdgeInsets.zero, children: [
+          SkeletonBox(
+              height: 300 + MediaQuery.paddingOf(context).top, radius: 0),
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SkeletonText(width: 260, size: 24, lineHeight: 1.33),
+              SizedBox(height: 4),
+              SkeletonText(width: 180),
+              SizedBox(height: 4),
+              SkeletonText(width: 240),
+              SizedBox(height: 8),
+              SkeletonText(width: 130),
+              Divider(height: 32),
+              Row(children: [
+                SkeletonBox(width: 40, height: 40, radius: 20),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SkeletonText(width: 150),
+                        SkeletonText(width: 180, size: 13),
+                      ]),
+                ),
+              ]),
+              Divider(height: 32),
+              SkeletonText(lines: 3),
+              Divider(height: 32),
+              SkeletonText(lines: 5),
+            ]),
+          ),
+        ]),
+        bottomNavigationBar: SafeArea(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Brand.line))),
+            child: const Skeleton(
+              child: Row(children: [
+                Expanded(
+                  child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SkeletonText(width: 100, size: 16),
+                        SkeletonText(width: 84, size: 13),
+                      ]),
+                ),
+                SizedBox(width: 128, child: SkeletonBox.button()),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
 
 class _GuestPickerSheet extends StatefulWidget {
   const _GuestPickerSheet({

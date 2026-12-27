@@ -72,11 +72,14 @@ Future<void> openUrl(BuildContext context, String url, {bool external = false}) 
   if (!ok && context.mounted) showSnack(context, 'Could not open the link.', error: true);
 }
 
-/// Loads [future] and shows a spinner, an error with retry, or [builder].
+/// Loads [future] and shows [skeleton], an error with retry, or [builder].
 class AsyncView<T> extends StatefulWidget {
-  const AsyncView({super.key, required this.load, required this.builder, this.empty});
+  const AsyncView({super.key, required this.load, required this.skeleton, required this.builder, this.empty});
 
   final Future<T> Function() load;
+
+  /// Shown while loading, laid out like the loaded screen (see skeletons.dart).
+  final Widget skeleton;
   final Widget Function(BuildContext context, T data, Future<void> Function() reload) builder;
   final bool Function(T data)? empty;
 
@@ -107,7 +110,7 @@ class AsyncViewState<T> extends State<AsyncView<T>> {
       future: _future,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
-          return const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()));
+          return widget.skeleton;
         }
         if (snap.hasError) {
           return ErrorRetry(message: errorText(snap.error!), onRetry: reload);

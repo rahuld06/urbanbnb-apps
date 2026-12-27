@@ -57,6 +57,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ],
       ),
       body: AsyncView<_Today>(
+        skeleton: const SkeletonList(children: [
+          SkeletonStatGrid(padding: EdgeInsets.only(top: 8)),
+          Card(margin: EdgeInsets.only(top: 12), child: SkeletonTile(leading: 24)),
+          // As tall as the "All bookings" button beside the real title.
+          Padding(
+            padding: EdgeInsets.fromLTRB(0, 24, 0, 8),
+            child: SizedBox(
+              height: 48,
+              child: Row(children: [Expanded(child: SkeletonText(width: 190, size: 16)), SkeletonText(width: 84)]),
+            ),
+          ),
+          SkeletonRepeat(4, HostBookingCardSkeleton()),
+        ]),
         key: _key,
         load: _load,
         builder: (context, t, reload) {
