@@ -252,7 +252,7 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
             onRefresh: reload,
             child: ListView(padding: const EdgeInsets.all(16), children: [
               Row(children: [
-                Avatar(initials: (b.guestName ?? '?').isEmpty ? '?' : b.guestName![0].toUpperCase(), size: 48),
+                Avatar(initials: (b.guestName ?? '').isEmpty ? '?' : b.guestName![0].toUpperCase(), size: 48),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
