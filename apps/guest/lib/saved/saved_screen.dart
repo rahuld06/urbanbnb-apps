@@ -11,7 +11,7 @@ class SavedScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
-    // Rebuild (and reload) whenever a heart is toggled anywhere.
+    // Rebuild whenever a heart is toggled anywhere, and reload when a place was added.
     final wishlist = context.watch<Wishlist>();
 
     return Scaffold(
@@ -30,7 +30,9 @@ class SavedScreen extends StatelessWidget {
               ),
               key: ValueKey('${wishlist.version}-${session.account?.id}'),
               load: () async => PageResult.parse(await session.api.get('/customer/wishlist'), Listing.new).items,
-              builder: (context, items, reload) => items.isEmpty
+              builder: (context, all, reload) {
+                final items = all.where((l) => !wishlist.removed(l.id)).toList();
+                return items.isEmpty
                   ? const EmptyState(
                       icon: Icons.favorite_border_rounded,
                       title: 'Nothing saved yet',
@@ -43,7 +45,8 @@ class SavedScreen extends StatelessWidget {
                         separatorBuilder: (_, __) => const SizedBox(height: 20),
                         itemBuilder: (_, i) => ListingCard(listing: items[i]),
                       ),
-                    ),
+                    );
+              },
             ),
     );
   }

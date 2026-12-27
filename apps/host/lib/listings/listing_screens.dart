@@ -131,6 +131,8 @@ class _ListingManageScreenState extends State<ListingManageScreen> {
     return Listing(((res['data'] ?? res) as Map).cast<String, dynamic>());
   }
 
+  final _removedPhotos = <int>{};
+
   Future<void> _addPhotos(Listing l) async {
     final picked =
         await ImagePicker().pickMultiImage(imageQuality: 88, maxWidth: 2400);
@@ -164,11 +166,14 @@ class _ListingManageScreenState extends State<ListingManageScreen> {
         yes: 'Remove', destructive: true)) {
       return;
     }
+    // Gone at once; it comes back if the server refuses.
+    setState(() => _removedPhotos.add(p.id!));
     try {
       await _api.delete('/host/listings/${l.id}/photos/${p.id}');
-      _key.currentState?.reload();
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e), error: true);
+      if (!mounted) return;
+      setState(() => _removedPhotos.remove(p.id));
+      showSnack(context, errorText(e), error: true);
     }
   }
 
@@ -240,7 +245,7 @@ class _ListingManageScreenState extends State<ListingManageScreen> {
         key: _key,
         load: _load,
         builder: (context, l, reload) {
-          final photos = l.photos;
+          final photos = l.photos.where((p) => !_removedPhotos.contains(p.id)).toList();
           final canSubmit = l.status == 'draft' || l.status == 'rejected';
           return RefreshIndicator(
             onRefresh: reload,

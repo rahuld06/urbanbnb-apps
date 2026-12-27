@@ -86,14 +86,21 @@ class _ListingCalendarScreenState extends State<ListingCalendarScreen> {
 
   Future<void> _reload() => _loadFrom(DateTime(_focused.year, _focused.month), force: true);
 
-  Future<void> _post(String action, Map<String, dynamic> body) async {
+  void _draw(Map<String, _Night?> nights) => nights.forEach((date, n) => n == null ? _nights.remove(date) : _nights[date] = n);
+
+  /// [changes] shows at once (null is an open night) and is undone if the server refuses.
+  Future<void> _post(String action, Map<String, dynamic> body, {Map<String, _Night?> changes = const {}}) async {
+    final before = {for (final date in changes.keys) date: _nights[date]};
+    setState(() => _draw(changes));
     try {
       final res = await _api.post('/host/listings/${widget.listingId}/calendar/$action', body) as Map;
       if (mounted) showSnack(context, '${res['message'] ?? 'Done.'}');
       setState(() => _rangeStart = _rangeEnd = null);
       await _reload();
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e), error: true);
+      if (!mounted) return;
+      setState(() => _draw(before));
+      showSnack(context, errorText(e), error: true);
     }
   }
 
@@ -138,11 +145,21 @@ class _ListingCalendarScreenState extends State<ListingCalendarScreen> {
       ),
     );
 
+    final dates = [
+      for (var d = start; !d.isAfter(end); d = DateTime(d.year, d.month, d.day + 1)) ymd(d),
+    ];
     switch (action) {
       case 'block':
-        await _post('block', {'from': ymd(start), 'to': ymd(end)});
+        await _post('block', {'from': ymd(start), 'to': ymd(end)}, changes: {
+          for (final d in dates)
+            if (_nights[d] == null) d: _Night({'date': d, 'source': 'host_block', 'editable': true}),
+        });
       case 'unblock':
-        await _post('unblock', {'from': ymd(start), 'to': ymd(end)});
+        await _post('unblock', {'from': ymd(start), 'to': ymd(end)}, changes: {
+          for (final d in dates)
+            // Your own reservations stay on screen until the server has released them.
+            if (_nights[d]?.editable == true && _nights[d]?.source != 'manual') d: null,
+        });
       case 'reserve':
         if (!mounted) return;
         final name = await promptText(context, 'Guest name', hint: 'Who is staying?', action: 'Reserve', maxLines: 1, required: true);
@@ -319,6 +336,19 @@ class _CalendarSyncScreenState extends State<CalendarSyncScreen> {
     }
   }
 
+  /// Shows at once, and goes back if the server refuses.
+  Future<void> _setInterval(Map feed, int minutes) async {
+    final before = feed['sync_interval_minutes'];
+    setState(() => feed['sync_interval_minutes'] = minutes);
+    try {
+      await _api.patch('/host/calendar-feeds/${feed['id']}', {'sync_interval_minutes': minutes});
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => feed['sync_interval_minutes'] = before);
+      showSnack(context, errorText(e), error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -392,7 +422,8 @@ class _CalendarSyncScreenState extends State<CalendarSyncScreen> {
                                       }
                                       await _api.delete('/host/calendar-feeds/${f['id']}');
                                     } else {
-                                      await _api.patch('/host/calendar-feeds/${f['id']}', {'sync_interval_minutes': int.parse(v)});
+                                      await _setInterval(f, int.parse(v));
+                                      return;
                                     }
                                     reload();
                                   } catch (e) {
