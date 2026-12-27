@@ -7,6 +7,7 @@ import '../../models/models.dart';
 import '../../state/session.dart';
 import '../../state/social_auth.dart';
 import '../../ui/format.dart';
+import '../../ui/skeletons.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../messages/message_screens.dart';
@@ -428,6 +429,11 @@ class NotificationsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Notifications')),
       body: AsyncView<List<AppNotification>>(
+        skeleton: SkeletonList(
+          padding: EdgeInsets.zero,
+          separator: const Divider(height: 1),
+          children: List.filled(10, const SkeletonTile(leading: 24)),
+        ),
         load: () async {
           final page = PageResult.parse(
               await api.get('/notifications'), AppNotification.new);

@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../api/api_client.dart';
 import '../../state/session.dart';
+import '../../ui/skeletons.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 
@@ -117,6 +118,13 @@ class ShowQrScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(title)),
         body: AsyncView<Map<String, dynamic>>(
+          skeleton: const SkeletonList(padding: EdgeInsets.all(24), children: [
+            SkeletonText(lines: 2),
+            SizedBox(height: 24),
+            Center(child: SkeletonBox(width: 272, height: 272)),
+            SizedBox(height: 16),
+            Center(child: SkeletonText(width: 180, size: 30)),
+          ]),
           load: load,
           builder: (context, d, reload) => ListView(padding: const EdgeInsets.all(24), children: [
             Text(explain, textAlign: TextAlign.center),
@@ -220,7 +228,13 @@ class _DoorChecklistScreenState extends State<DoorChecklistScreen> {
       body: _error != null
           ? ErrorRetry(message: errorText(_error!), onRetry: _loadItems)
           : items == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const SkeletonList(children: [
+                  SkeletonText(lines: 2),
+                  SizedBox(height: 8),
+                  SkeletonRepeat(6, SkeletonTile(leading: 24, subtitles: 0, contentPadding: EdgeInsets.zero)),
+                  SizedBox(height: 8),
+                  SkeletonBox(height: 100),
+                ])
               : ListView(padding: const EdgeInsets.all(16), children: [
                   Text(
                       widget.kind == 'check_in'
@@ -392,7 +406,19 @@ class _KycScreenState extends State<KycScreen> {
       body: _error != null
           ? ErrorRetry(message: errorText(_error!), onRetry: _load)
           : info == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const SkeletonList(children: [
+                  SkeletonText(lines: 2),
+                  SizedBox(height: 12),
+                  SkeletonText(width: 150),
+                  SizedBox(height: 16),
+                  SkeletonRepeat(4, SkeletonTile(leading: 24, subtitles: 0, contentPadding: EdgeInsets.zero)),
+                  SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: SkeletonBox.button()),
+                    SizedBox(width: 8),
+                    Expanded(child: SkeletonBox.button()),
+                  ]),
+                ])
               : ListView(padding: const EdgeInsets.all(16), children: [
                   const Text('Hosts welcome guests whose identity we have seen. Add one ID once; you can book straight after.'),
                   const SizedBox(height: 12),

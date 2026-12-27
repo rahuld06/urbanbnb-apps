@@ -236,7 +236,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       body: _error != null
           ? ErrorRetry(message: errorText(_error!), onRetry: _loadQuote)
           : q == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const SkeletonList(children: [
+                  Row(children: [
+                    SkeletonBox(width: 96, height: 76),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SkeletonText(width: 190),
+                            SkeletonText(width: 120),
+                          ]),
+                    ),
+                  ]),
+                  Divider(height: 32),
+                  SkeletonText(width: 90, size: 18),
+                  SizedBox(height: 8),
+                  SkeletonRepeat(2, SkeletonInfoRow()),
+                  Divider(height: 32),
+                  SkeletonText(width: 120, size: 18),
+                  SizedBox(height: 8),
+                  SkeletonRepeat(4, SkeletonInfoRow()),
+                  Divider(),
+                  SkeletonInfoRow(),
+                  SizedBox(height: 16),
+                  SkeletonBox(height: 88, radius: 14),
+                  SizedBox(height: 24),
+                  SkeletonBox.button(),
+                ])
               : ListView(padding: const EdgeInsets.all(16), children: [
                   Row(children: [
                     SizedBox(

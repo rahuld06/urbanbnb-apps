@@ -8,6 +8,7 @@ import '../../models/models.dart';
 import '../../state/session.dart';
 import '../../ui/format.dart';
 import '../../ui/support_email.dart';
+import '../../ui/skeletons.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 
@@ -106,6 +107,17 @@ class ContentPageScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: AsyncView<Map>(
+        skeleton: const SkeletonList(
+          padding: EdgeInsets.all(20),
+          separator: SizedBox(height: 18),
+          children: [
+            SkeletonText(width: 200, size: 22),
+            SkeletonText(lines: 4),
+            SkeletonText(lines: 6),
+            SkeletonText(width: 160, size: 18),
+            SkeletonText(lines: 5),
+          ],
+        ),
         load: () async => await api.get('/pages/$slug') as Map,
         builder: (context, page, _) =>
             ListView(padding: const EdgeInsets.all(20), children: [
@@ -148,6 +160,11 @@ class _TicketsScreenState extends State<TicketsScreen> {
         label: const Text('New ticket'),
       ),
       body: AsyncView<List<Ticket>>(
+        skeleton: SkeletonList(
+          padding: EdgeInsets.zero,
+          separator: const Divider(height: 1),
+          children: List.filled(8, const SkeletonTile(trailing: SkeletonChip())),
+        ),
         key: key,
         load: () async => ((await api.get('/tickets') as Map)['data'] as List)
             .map((e) => Ticket((e as Map).cast<String, dynamic>()))
@@ -319,6 +336,29 @@ class _TicketScreenState extends State<TicketScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Ticket')),
       body: AsyncView<Ticket>(
+        skeleton: const SkeletonList(children: [
+          SkeletonText(width: 240, size: 22, lineHeight: 1.27),
+          SizedBox(height: 6),
+          Row(children: [
+            SkeletonText(width: 90),
+            SizedBox(width: 8),
+            SkeletonChip(),
+          ]),
+          SizedBox(height: 16),
+          SkeletonRepeat(3, Card(
+              margin: EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonText(width: 170, size: 13),
+                      SizedBox(height: 6),
+                      SkeletonText(lines: 2),
+                    ]),
+              ),
+            )),
+        ]),
         key: _key,
         load: () async => Ticket((await api.get('/tickets/${widget.id}') as Map)
             .cast<String, dynamic>()),

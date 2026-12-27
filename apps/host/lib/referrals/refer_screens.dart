@@ -17,6 +17,7 @@ class ReferHostScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Refer a Host')),
       body: AsyncView<Map>(
+        skeleton: const SkeletonList(children: referAndEarnSkeleton),
         load: () async => await api.get('/host/referrals') as Map,
         builder: (context, d, reload) => RefreshIndicator(
           onRefresh: reload,
@@ -30,6 +31,34 @@ class ReferHostScreen extends StatelessWidget {
     );
   }
 }
+
+/// The same shape as [referAndEarn], shown while it loads.
+const referAndEarnSkeleton = <Widget>[
+  SkeletonText(lines: 3),
+  SizedBox(height: 12),
+  Card(
+    child: Padding(
+      padding: EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SkeletonText(width: 130),
+        SizedBox(height: 48, child: Center(widthFactor: 1, child: SkeletonText(width: 170, size: 26, lineHeight: 1.2))),
+        SkeletonText(width: 230, size: 13),
+        SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: SkeletonBox.button()),
+          SizedBox(width: 8),
+          Expanded(child: SkeletonBox.button()),
+        ]),
+      ]),
+    ),
+  ),
+  SizedBox(height: 8),
+  Row(children: [Expanded(child: SkeletonStat()), SizedBox(width: 8), Expanded(child: SkeletonStat())]),
+  SkeletonStat(),
+  SkeletonTitle(),
+  Card(margin: EdgeInsets.only(bottom: 8), child: SkeletonTile(trailing: SkeletonChip())),
+  Card(margin: EdgeInsets.only(bottom: 8), child: SkeletonTile(trailing: SkeletonChip())),
+];
 
 /// Code, share buttons, counts and the hosts they brought in.
 List<Widget> referAndEarn(BuildContext context, Map d) {

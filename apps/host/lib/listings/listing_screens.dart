@@ -30,6 +30,12 @@ class _ListingsScreenState extends State<ListingsScreen> {
         label: const Text('New listing'),
       ),
       body: AsyncView<List<Listing>>(
+        skeleton: SkeletonList(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          separator: const SizedBox(height: 12),
+          children: List.filled(
+              7, const SkeletonPhotoCard(photoHeight: 100, lines: 2)),
+        ),
         key: _key,
         load: () async =>
             PageResult.parse(await api.get('/host/listings'), Listing.new)
@@ -199,6 +205,38 @@ class _ListingManageScreenState extends State<ListingManageScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Manage listing')),
       body: AsyncView<Listing>(
+        skeleton: SkeletonList(children: [
+          const SkeletonText(width: 240, size: 22, lineHeight: 1.27),
+          const SizedBox(height: 6),
+          const Row(children: [
+            SkeletonChip(),
+            SizedBox(width: 8),
+            SkeletonText(width: 110),
+          ]),
+          // As tall as the "Add" button beside the real title.
+          const Padding(
+            padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
+            child: SizedBox(
+              height: 48,
+              child: Row(children: [
+                Expanded(child: SkeletonText(width: 100, size: 16)),
+                SkeletonText(width: 60),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 3,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            children: List.filled(6, const SkeletonBox()),
+          ),
+          const SizedBox(height: 20),
+          const SkeletonRepeat(2, SkeletonTile(
+                leading: 24, subtitles: 0, contentPadding: EdgeInsets.zero)),
+        ]),
         key: _key,
         load: _load,
         builder: (context, l, reload) {

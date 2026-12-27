@@ -13,6 +13,7 @@ import '../../models/models.dart';
 import '../../state/session.dart';
 import '../../ui/format.dart';
 import '../../ui/live_location.dart';
+import '../../ui/skeletons.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 
@@ -38,6 +39,17 @@ class _ThreadsScreenState extends State<ThreadsScreen> {
             title: 'Sign in to see messages',
             message: 'Messages with your host or guests appear here once you have a booking.')
         : AsyncView<List<ThreadSummary>>(
+            skeleton: SkeletonList(
+              padding: EdgeInsets.zero,
+              separator: const Divider(height: 1, indent: 76),
+              children: List.filled(
+                  9,
+                  const SkeletonTile(
+                      leading: 48,
+                      leadingRadius: 10,
+                      subtitles: 2,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 6))),
+            ),
             key: _key,
             load: () async {
               final res = await session.api.get('/messages', query: {'as': widget.as}) as Map;
@@ -263,7 +275,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
       body: _error != null && t == null
           ? ErrorRetry(message: errorText(_error!), onRetry: _load)
           : t == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const _ChatSkeleton()
               : Column(children: [
                   Expanded(
                     child: t.messages.isEmpty
@@ -324,6 +336,42 @@ class _ThreadScreenState extends State<ThreadScreen> {
                 ]),
     );
   }
+}
+
+/// Bubbles on both sides and the message bar, while the conversation loads.
+class _ChatSkeleton extends StatelessWidget {
+  const _ChatSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Expanded(
+          child: SkeletonList(padding: const EdgeInsets.all(12), children: [
+            for (final (mine, width) in const [(false, 220.0), (true, 180.0), (false, 250.0), (false, 150.0), (true, 230.0)])
+              Align(
+                alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: SkeletonBox(width: width, height: 56, radius: 16),
+                ),
+              ),
+          ]),
+        ),
+        const SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(12, 6, 8, 8),
+            child: Skeleton(
+              child: Row(children: [
+                Padding(padding: EdgeInsets.all(4), child: SkeletonBox(width: 40, height: 40, radius: 20)),
+                Padding(padding: EdgeInsets.all(4), child: SkeletonBox(width: 40, height: 40, radius: 20)),
+                Expanded(child: SkeletonBox.field()),
+                SizedBox(width: 6),
+                Padding(padding: EdgeInsets.all(4), child: SkeletonBox(width: 40, height: 40, radius: 20)),
+              ]),
+            ),
+          ),
+        ),
+      ]);
 }
 
 class _Bubble extends StatelessWidget {

@@ -175,6 +175,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ],
       ),
       body: AsyncView<_OnboardingData>(
+        skeleton: const SkeletonList(children: [
+          Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SkeletonText(width: 130, size: 18),
+                SizedBox(height: 6),
+                SkeletonText(lines: 3),
+              ]),
+            ),
+          ),
+          SkeletonTitle(),
+          Card(child: SkeletonTile(leading: 24, subtitles: 2)),
+          SkeletonTitle(),
+          SkeletonRepeat(3, _DocTileSkeleton()),
+        ]),
         key: _key,
         load: _load,
         builder: (context, d, reload) {
@@ -261,6 +277,30 @@ class _OnboardingData {
   final Map<String, dynamic> kyc;
   final Map<String, dynamic> payout;
   final Map<String, dynamic> legal;
+}
+
+/// The same shape as [_DocTile], shown while the documents load.
+class _DocTileSkeleton extends StatelessWidget {
+  const _DocTileSkeleton();
+
+  @override
+  Widget build(BuildContext context) => const Card(
+        margin: EdgeInsets.only(bottom: 10),
+        child: Padding(
+          padding: EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [Expanded(child: SkeletonText(width: 130)), SkeletonChip()]),
+            SizedBox(height: 4),
+            SkeletonText(size: 13, lines: 2),
+            SizedBox(height: 8),
+            Row(children: [
+              Flexible(child: SkeletonBox(width: 136, height: 48)),
+              SizedBox(width: 8),
+              Flexible(child: SkeletonBox(width: 110, height: 48)),
+            ]),
+          ]),
+        ),
+      );
 }
 
 class _DocTile extends StatelessWidget {
@@ -381,6 +421,16 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Payout account')),
       body: AsyncView<Map>(
+        skeleton: const SkeletonList(padding: EdgeInsets.all(20), children: [
+          SizedBox(height: 12),
+          SkeletonText(width: 220, size: 18),
+          SizedBox(height: 4),
+          SkeletonText(lines: 3),
+          SizedBox(height: 12),
+          SkeletonBox(height: 48, radius: 24),
+          SizedBox(height: 12),
+          SkeletonRepeat(5, Padding(padding: EdgeInsets.only(bottom: 12), child: SkeletonBox.field())),
+        ]),
         load: () async => await api.get('/host/payouts/bank-account') as Map,
         builder: (context, current, reload) => ListView(padding: const EdgeInsets.all(20), children: [
           if (current['label'] != null)
@@ -506,6 +556,7 @@ class VerificationScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Verification documents')),
       body: AsyncView<Map>(
+        skeleton: SkeletonList(children: List.filled(4, const _DocTileSkeleton())),
         load: () async => await api.get('/host/verification') as Map,
         builder: (context, d, reload) {
           final contactsMissing = ((d['contacts_missing'] as List?) ?? const []).cast<String>();

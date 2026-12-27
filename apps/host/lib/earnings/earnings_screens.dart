@@ -53,6 +53,15 @@ class _EarningsScreenState extends State<EarningsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Earnings')),
       body: AsyncView<Map<String, dynamic>>(
+        skeleton: const SkeletonList(children: [
+          SkeletonStatGrid(),
+          SizedBox(height: 8),
+          SkeletonText(size: 12, lines: 2),
+          SkeletonTitle(),
+          SkeletonRepeat(5, Card(
+                margin: EdgeInsets.only(bottom: 8),
+                child: SkeletonTile(subtitles: 3, trailing: SkeletonText(width: 60)))),
+        ]),
         load: _load,
         builder: (context, s, reload) {
           final next = s['next_disbursement'] as Map?;
@@ -149,6 +158,13 @@ class AnalyticsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Performance')),
       body: AsyncView<Map>(
+        skeleton: const SkeletonList(children: [
+          SkeletonText(width: 110),
+          SizedBox(height: 8),
+          SkeletonStatGrid(count: 6),
+          SkeletonTitle(padding: EdgeInsets.fromLTRB(0, 24, 0, 12)),
+          SkeletonBox(height: 200),
+        ]),
         load: () async => await api.get('/host/analytics') as Map,
         builder: (context, a, reload) {
           final months = (a['months'] as List).cast<Map>();
@@ -287,6 +303,22 @@ class _HostReviewsScreenState extends State<HostReviewsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Reviews')),
       body: AsyncView<List<Review>>(
+        skeleton: SkeletonList(
+          separator: const Divider(height: 28),
+          children: List.filled(
+              6,
+              const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Expanded(child: SkeletonText(width: 190)),
+                      SkeletonText(width: 80),
+                    ]),
+                    SkeletonText(width: 80, size: 12),
+                    SizedBox(height: 6),
+                    SkeletonText(lines: 2),
+                  ])),
+        ),
         key: _key,
         load: () async =>
             ((await api.get('/host/reviews') as Map)['data'] as List)
