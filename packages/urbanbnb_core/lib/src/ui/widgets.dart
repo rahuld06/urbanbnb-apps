@@ -39,18 +39,22 @@ Future<bool> confirm(BuildContext context, String title, String message,
 
 /// Ask for one line of text (a reason, a note). Returns null if cancelled.
 Future<String?> promptText(BuildContext context, String title,
-    {String hint = '', String action = 'Send', int maxLines = 3, bool required = false}) async {
+    {String? note, String hint = '', String action = 'Send', int maxLines = 3, bool required = false}) async {
   final ctrl = TextEditingController();
   final r = await showDialog<String>(
     context: context,
     builder: (c) => AlertDialog(
       title: Text(title),
-      content: TextField(
-        controller: ctrl,
-        autofocus: true,
-        maxLines: maxLines,
-        decoration: InputDecoration(hintText: hint),
-      ),
+      scrollable: true,
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (note != null) ...[Text(note), const SizedBox(height: 12)],
+        TextField(
+          controller: ctrl,
+          autofocus: true,
+          maxLines: maxLines,
+          decoration: InputDecoration(hintText: hint),
+        ),
+      ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
         FilledButton(
