@@ -26,11 +26,11 @@ class _TripScreenState extends State<TripScreen> {
 
   Future<void> _cancel(Booking b) async {
     final reason = await promptText(context, 'Cancel this booking?',
-        hint: 'Reason (optional)', action: 'Cancel booking');
+        note: b.cancelNote, hint: 'Reason (optional)', action: 'Cancel booking');
     if (reason == null) return;
     try {
       await _api.post('/customer/bookings/${b.reference}/cancel', {'reason': reason.isEmpty ? null : reason});
-      if (mounted) showSnack(context, 'Booking cancelled. Your refund is on its way.');
+      if (mounted) showSnack(context, 'Booking cancelled. Any refund due is on its way.');
       _key.currentState?.reload();
     } catch (e) {
       if (mounted) showSnack(context, errorText(e), error: true);
@@ -290,7 +290,7 @@ class _TripScreenState extends State<TripScreen> {
       'confirmed' => 'You are all set. When you arrive, tap "Check in", scan the QR your host shows you and check the room.',
       'checked_in' => b.checkedOutAt != null
           ? 'Your host has checked you out. Thanks for staying!'
-          : 'Enjoy your stay. If something is wrong, report it within 24 hours of check-in so we can hold the payment. When you leave, show your check-out QR.',
+          : 'Enjoy your stay. If something is wrong, report it within ${context.watch<Session>().problemReportHours} hours of check-in so we can hold the payment. When you leave, show your check-out QR.',
       'completed' => 'Hope you had a great stay.',
       'declined' => 'The host could not take this booking. The hold on your payment has been released.',
       'expired' => 'The host did not respond in time. The hold on your payment has been released.',
@@ -424,10 +424,10 @@ class _DisputeScreenState extends State<DisputeScreen> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: Brand.vaultWash, borderRadius: BorderRadius.circular(14)),
-          child: const Text(
-            'Reporting a problem within 24 hours of check-in puts the payment on hold. '
+          child: Text(
+            'Reporting a problem within ${context.watch<Session>().problemReportHours} hours of check-in puts the payment on hold. '
             'Our team reviews the evidence from both sides and decides what is fair.',
-            style: TextStyle(color: Brand.vault),
+            style: const TextStyle(color: Brand.vault),
           ),
         ),
         const SizedBox(height: 16),

@@ -148,6 +148,7 @@ class Listing {
   int? get maxNights => _intN(raw['max_nights']);
   String? get status => _str(raw['status']);
   String? get rejectionReason => _str(raw['rejection_reason']);
+  String? get cancellationSummary => _str(_map(raw['cancellation_policy'])['summary']);
   List<Photo> get photos => _list(raw['photos']).map(Photo.fromJson).toList();
   String? get coverUrl => photos.isEmpty ? null : photos.first.url;
   Map<String, dynamic> get host => _map(raw['host']);
@@ -213,6 +214,8 @@ class Booking {
   /// Host view only: approved | pending | rejected | missing.
   String? get guestKyc => _str(raw['guest_kyc']);
   String? get cancellationReason => _str(raw['cancellation_reason']);
+  /// What the guest gets back if they cancel now.
+  String? get cancelNote => _str(raw['cancel_note']);
   Listing? get listing =>
       raw['listing'] is Map ? Listing(_map(raw['listing'])) : null;
   Escrow? get escrow =>

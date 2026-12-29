@@ -353,7 +353,7 @@ class _ListingScreenState extends State<ListingScreen> {
                 ),
               ]),
               const Divider(height: 32),
-              const _Protection(),
+              _Protection(l.cancellationSummary),
               const Divider(height: 32),
               Text(l.description),
               if (l.amenities.isNotEmpty) ...[
@@ -716,21 +716,22 @@ class Api {
 }
 
 class _Protection extends StatelessWidget {
-  const _Protection();
+  const _Protection(this.cancellation);
+  final String? cancellation;
 
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
             color: Brand.wash, borderRadius: BorderRadius.circular(14)),
-        child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.verified_user_rounded, color: Brand.greenDeep),
-          SizedBox(width: 12),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.verified_user_rounded, color: Brand.greenDeep),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'UrbanBnB Protection: your payment is held safely and only reaches the host 24 hours after you check out. '
-              'Cancel before arrival for a full refund, including our fee.',
-              style: TextStyle(color: Brand.forest),
+              'UrbanBnB Protection: your payment is held safely and only reaches the host ${context.watch<Session>().payoutTiming}.'
+              '${cancellation == null ? '' : ' Cancellation: $cancellation'}',
+              style: const TextStyle(color: Brand.forest),
             ),
           ),
         ]),

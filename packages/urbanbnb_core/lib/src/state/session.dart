@@ -39,6 +39,11 @@ class Session extends ChangeNotifier {
     return hostApp ? AppConfig.hostSupportEmailFallback : AppConfig.guestSupportEmailFallback;
   }
 
+  /// Set by the admin on the server; the fallbacks are used until it answers.
+  String get payoutTiming => _appConfig['payout_timing']?.toString() ?? '24 hours after check-out';
+  String get problemReportHours => _appConfig['problem_report_hours']?.toString() ?? '24';
+  String get hostResponseHours => _appConfig['host_response_hours']?.toString() ?? '24';
+
   String get _device => '$appName · ${Platform.operatingSystem}';
 
   /// Restores a saved token and loads meta. Never throws.
