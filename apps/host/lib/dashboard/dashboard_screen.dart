@@ -5,6 +5,7 @@ import 'package:urbanbnb_core/urbanbnb_core.dart';
 import '../bookings/bookings_screens.dart';
 import '../onboarding/onboarding_screens.dart';
 import '../referrals/refer_screens.dart';
+import '../soft_entrance.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, required this.onOpenTab});
@@ -156,7 +157,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     message: 'New booking requests appear here. Make sure your calendar is up to date so guests can book.',
                   ),
                 ),
-            ]),
+            ]).softEntrance(context),
           );
         },
       ),
