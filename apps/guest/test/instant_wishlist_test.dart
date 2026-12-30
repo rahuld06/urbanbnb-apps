@@ -62,6 +62,7 @@ void main() {
     await tester.pump();
     expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
     expect(api.saved, contains('b'));
+    await tester.pumpAndSettle(); // the bounce
   });
 
   testWidgets('a heart goes back, with a message, when the server fails', (tester) async {
@@ -89,6 +90,7 @@ void main() {
       }
       expect(wishlist.contains('b'), taps.isOdd);
       expect(api.saved.contains('b'), taps.isOdd);
+      await tester.pumpAndSettle(); // the bounce
     }
   });
 
