@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
 
+import '../soft_entrance.dart';
+
 int _i(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
 /// Money held, paid and on its way, plus every escrow row.
@@ -141,7 +143,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
                       child: Text(_loadingMore ? 'Loading…' : 'Load more')),
                 ),
               const SupportEmailCard(),
-            ]),
+            ]).softEntrance(context),
           );
         },
       ),
@@ -279,7 +281,7 @@ class AnalyticsScreen extends StatelessWidget {
                   trailing: Text(money(_i(l['revenue_minor'])),
                       style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
-            ]),
+            ]).softEntrance(context),
           );
         },
       ),

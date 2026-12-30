@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
+
+import '../soft_entrance.dart';
 
 /// All bookings, by stage.
 class BookingsScreen extends StatelessWidget {
@@ -60,7 +63,7 @@ class _BookingListState extends State<_BookingList> with AutomaticKeepAliveClien
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [for (final b in items) HostBookingCard(booking: b, onChanged: reload)],
-              ),
+              ).softEntrance(context),
             ),
     );
   }
@@ -145,6 +148,7 @@ class HostBookingScreen extends StatefulWidget {
 
 class _HostBookingScreenState extends State<HostBookingScreen> {
   final _key = GlobalKey<AsyncViewState<Booking>>();
+  bool _justAccepted = false;
 
   ApiClient get _api => context.read<Session>().api;
 
@@ -160,6 +164,7 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
     }
     try {
       await _api.post('/host/booking-requests/${widget.reference}/approve');
+      _justAccepted = true;
       if (mounted) showSnack(context, 'Accepted. The guest has been told.');
       _key.currentState?.reload();
     } catch (e) {
@@ -246,6 +251,7 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
         load: _load,
         builder: (context, b, reload) {
           final e = b.escrow;
+          final still = MediaQuery.disableAnimationsOf(context);
           final today = DateTime.now();
           final arrivalReached = !DateTime(today.year, today.month, today.day).isBefore(b.checkIn);
           return RefreshIndicator(
@@ -268,6 +274,13 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
                       ]),
                   ]),
                 ),
+                if (_justAccepted) ...[
+                  const Icon(Icons.check_circle_rounded, size: 28, color: Brand.greenDeep)
+                      .animate(value: still ? 1 : 0, autoPlay: !still)
+                      .fadeIn(duration: 150.ms)
+                      .scaleXY(begin: 0.5, end: 1, duration: 300.ms, curve: Curves.easeOutBack),
+                  const SizedBox(width: 6),
+                ],
                 StatusChip(bookingStatusLabel(b.status), tone: toneForBooking(b.status)),
               ]),
               const Divider(height: 28),
