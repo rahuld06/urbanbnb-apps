@@ -44,7 +44,7 @@ class SavedScreen extends StatelessWidget {
                         itemCount: items.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 20),
                         itemBuilder: (_, i) => ListingCard(listing: items[i]),
-                      ),
+                      ).softEntrance(context),
                     );
               },
             ),

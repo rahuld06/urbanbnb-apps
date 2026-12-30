@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
 
-import '../state/wishlist.dart';
 import 'filters_sheet.dart';
+import 'heart_button.dart';
 import 'listing_screen.dart';
 import 'map_screen.dart';
 import 'search_query.dart';
@@ -100,6 +101,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Widget build(BuildContext context) {
     final meta = context.watch<Session>().meta;
     final categories = meta?.categories ?? const <Option>[];
+    final still = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
@@ -234,7 +236,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     return ListingCard(listing: _items[i], query: _q);
                   },
                 ),
-              ),
+              )
+                  // softEntrance, for a sliver.
+                  .animate(value: still ? 1 : 0, autoPlay: !still)
+                  .custom(
+                    duration: 250.ms,
+                    curve: Curves.easeOut,
+                    builder: (_, v, sliver) => SliverOpacity(
+                      opacity: v,
+                      sliver: SliverPadding(padding: EdgeInsets.only(top: 16 * (1 - v)), sliver: sliver),
+                    ),
+                  ),
           ]),
         ),
       ),
@@ -249,7 +261,6 @@ class ListingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final saved = context.watch<Wishlist>().contains(listing.id);
     final meta = context.read<Session>().meta;
     return InkWell(
       onTap: () => Navigator.push(
@@ -273,16 +284,11 @@ class ListingCard extends StatelessWidget {
           Positioned(
             right: 8,
             top: 8,
-            child: IconButton.filledTonal(
+            child: HeartButton(
+              listing.id,
               style: IconButton.styleFrom(
                   backgroundColor: Colors.white.withValues(alpha: 0.9)),
-              onPressed: () =>
-                  context.read<Wishlist>().toggle(context, listing.id),
-              icon: Icon(
-                  saved
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  color: saved ? const Color(0xFFE11D48) : Brand.ink),
+              color: Brand.ink,
             ),
           ),
           if (listing.instantBook)

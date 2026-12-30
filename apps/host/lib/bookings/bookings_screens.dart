@@ -3,8 +3,6 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
 
-import '../soft_entrance.dart';
-
 /// All bookings, by stage.
 class BookingsScreen extends StatelessWidget {
   const BookingsScreen({super.key});

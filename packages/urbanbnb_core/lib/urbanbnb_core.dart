@@ -15,6 +15,7 @@ export 'src/state/social_auth.dart';
 export 'src/ui/format.dart';
 export 'src/ui/live_location.dart';
 export 'src/ui/skeletons.dart';
+export 'src/ui/soft_entrance.dart';
 export 'src/ui/support_email.dart';
 export 'src/ui/theme.dart';
 export 'src/ui/widgets.dart';

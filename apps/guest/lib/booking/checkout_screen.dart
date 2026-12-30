@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
@@ -168,24 +169,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
     if (!mounted) return;
     setState(() => _paying = false);
-    await _showPaymentResult(verified, r.paymentId);
+    final view = await _showPaymentResult(verified, r.paymentId);
     if (!mounted) return;
     Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-            builder: (_) => BookingDoneScreen(reference: b.reference)));
+            builder: (_) => view == true
+                ? TripScreen(reference: b.reference)
+                : BookingDoneScreen(reference: b.reference)));
   }
 
   /// Shown right after Razorpay reports success: the details once our server has
   /// verified the payment, or a plain "confirming" note if it could not yet.
-  Future<void> _showPaymentResult(bool verified, String? paymentId) {
+  /// True when the guest asks to see the booking.
+  Future<bool?> _showPaymentResult(bool verified, String? paymentId) {
     final b = _booking!;
-    return showDialog<void>(
+    final still = MediaQuery.disableAnimationsOf(context);
+    return showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (c) => AlertDialog(
-        icon: Icon(verified ? Icons.check_circle_rounded : Icons.hourglass_top_rounded,
-            color: verified ? Brand.greenDeep : Brand.muted, size: 44),
+        icon: verified
+            ? const Icon(Icons.check_circle_rounded, color: Brand.greenDeep, size: 44)
+                .animate(value: still ? 1 : 0, autoPlay: !still)
+                .fadeIn(duration: 150.ms)
+                .scaleXY(begin: 0.5, end: 1, duration: 300.ms, curve: Curves.easeOutBack)
+            : const Icon(Icons.hourglass_top_rounded, color: Brand.muted, size: 44),
         title: Text(verified ? 'Payment successful' : 'Confirming your payment'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (!verified)
@@ -202,11 +211,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ]),
         actions: [
           FilledButton(
-            onPressed: () {
-              Navigator.pop(c);
-              Navigator.pushReplacement(context,
-                  MaterialPageRoute(builder: (_) => TripScreen(reference: b.reference)));
-            },
+            onPressed: () => Navigator.pop(c, true),
             child: const Text('View booking'),
           ),
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),

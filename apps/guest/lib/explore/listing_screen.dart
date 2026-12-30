@@ -4,7 +4,7 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:urbanbnb_core/urbanbnb_core.dart';
 
 import '../booking/checkout_screen.dart';
-import '../state/wishlist.dart';
+import 'heart_button.dart';
 
 /// A stay's page: photos, details, amenities, reviews, availability and price.
 class ListingScreen extends StatefulWidget {
@@ -230,7 +230,6 @@ class _ListingScreenState extends State<ListingScreen> {
       );
     }
     final meta = context.watch<Session>().meta;
-    final saved = context.watch<Wishlist>().contains(l.id);
     final photos = l.photos;
 
     return Scaffold(
@@ -239,14 +238,7 @@ class _ListingScreenState extends State<ListingScreen> {
           expandedHeight: 300,
           pinned: true,
           actions: [
-            IconButton.filledTonal(
-              onPressed: () => context.read<Wishlist>().toggle(context, l.id),
-              icon: Icon(
-                  saved
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  color: saved ? const Color(0xFFE11D48) : null),
-            ),
+            HeartButton(l.id),
             const SizedBox(width: 8),
           ],
           flexibleSpace: FlexibleSpaceBar(

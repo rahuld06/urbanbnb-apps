@@ -5,7 +5,6 @@ import 'package:urbanbnb_core/urbanbnb_core.dart';
 import '../bookings/bookings_screens.dart';
 import '../onboarding/onboarding_screens.dart';
 import '../referrals/refer_screens.dart';
-import '../soft_entrance.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, required this.onOpenTab});
