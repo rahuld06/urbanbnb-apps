@@ -41,7 +41,7 @@ class HelpScreen extends StatelessWidget {
                     if (support['hours'] != null) ...[
                       const SizedBox(height: 4),
                       Text('${support['hours']}',
-                          style: const TextStyle(color: Brand.muted)),
+                          style: TextStyle(color: context.muted)),
                     ],
                     const SizedBox(height: 12),
                     Wrap(spacing: 8, runSpacing: 8, children: [
@@ -234,7 +234,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text('About booking ${widget.bookingReference}',
-                style: const TextStyle(color: Brand.muted)),
+                style: TextStyle(color: context.muted)),
           ),
         DropdownButtonFormField<String>(
           initialValue: _category,
@@ -373,13 +373,13 @@ class _TicketScreenState extends State<TicketScreen> {
               const SizedBox(height: 6),
               Row(children: [
                 Text('${t.reference} · ',
-                    style: const TextStyle(color: Brand.muted)),
+                    style: TextStyle(color: context.muted)),
                 StatusChip(t.statusLabel),
               ]),
               const SizedBox(height: 16),
               for (final m in t.messages)
                 Card(
-                  color: m.isStaff ? Brand.wash : null,
+                  color: m.isStaff ? context.wash : null,
                   margin: const EdgeInsets.only(bottom: 10),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
@@ -396,13 +396,13 @@ class _TicketScreenState extends State<TicketScreen> {
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
                               child: Row(children: [
-                                const Icon(Icons.attachment,
-                                    size: 16, color: Brand.muted),
+                                Icon(Icons.attachment,
+                                    size: 16, color: context.muted),
                                 const SizedBox(width: 4),
                                 Expanded(
                                     child: Text('${a['name']}',
-                                        style: const TextStyle(
-                                            color: Brand.muted))),
+                                        style: TextStyle(
+                                            color: context.muted))),
                               ]),
                             ),
                         ]),

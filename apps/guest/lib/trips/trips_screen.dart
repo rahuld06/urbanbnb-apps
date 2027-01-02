@@ -94,24 +94,19 @@ class _TripsScreenState extends State<TripsScreen> {
       ]);
     }
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Trips')),
+    final page = HillPage(
+      header: HillHeader(
+        title: 'Your trips',
+        height: 176,
+        bottom: body is TabBarView ? HillTabs(['Upcoming', 'Past', 'Cancelled']) : null,
+      ),
       body: body,
     );
+    return DefaultTabController(length: 3, child: page);
   }
 
   /// The tabs show while trips load too, so they do not jump into place.
-  Widget _tabs(List<Widget> pages) => DefaultTabController(
-        length: 3,
-        child: Column(children: [
-          const TabBar(tabs: [
-            Tab(text: 'Upcoming'),
-            Tab(text: 'Past'),
-            Tab(text: 'Cancelled')
-          ]),
-          Expanded(child: TabBarView(children: pages)),
-        ]),
-      );
+  Widget _tabs(List<Widget> pages) => TabBarView(children: pages);
 }
 
 class _TripList extends StatelessWidget {
@@ -141,57 +136,114 @@ class _TripList extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemBuilder: (context, i) {
           final b = trips[i];
-          return Card(
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () async {
-                await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => TripScreen(reference: b.reference)));
-                onRefresh();
-              },
-              child: Row(children: [
-                SizedBox(
-                    width: 110,
-                    height: 110,
-                    child: NetPhoto(b.listing?.coverUrl, radius: 0)),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          StatusChip(bookingStatusLabel(b.status),
-                              tone: toneForBooking(b.status)),
-                          const SizedBox(height: 6),
-                          Text(b.listing?.title ?? b.reference,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w800)),
-                          Text(dateRange(b.checkIn, b.checkOut),
-                              style: const TextStyle(color: Brand.muted)),
-                          Text(b.listing?.area ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  color: Brand.muted, fontSize: 13)),
-                          if (b.canReview)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 4),
-                              child: Text('Leave a review',
-                                  style: TextStyle(
-                                      color: Brand.greenDeep,
-                                      fontWeight: FontWeight.w700)),
-                            ),
-                        ]),
-                  ),
-                ),
-              ]),
-            ),
-          );
+          return _TripCard(b, big: i == 0 && b.isActive, onBack: onRefresh);
         },
+      ),
+    );
+  }
+}
+
+/// The next trip gets a large photo, a countdown and its dates; the others one row each.
+class _TripCard extends StatelessWidget {
+  const _TripCard(this.b, {required this.big, required this.onBack});
+  final Booking b;
+  final bool big;
+  final Future<void> Function() onBack;
+
+  String? get _countdown {
+    if (b.status != 'confirmed') return null;
+    final now = DateTime.now();
+    final days = DateTime.utc(b.checkIn.year, b.checkIn.month, b.checkIn.day)
+        .difference(DateTime.utc(now.year, now.month, now.day))
+        .inDays;
+    return switch (days) { 0 => 'Today', 1 => 'Tomorrow', > 1 => '$days days to go', _ => null };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = Text(b.listing?.title ?? b.reference,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontWeight: FontWeight.w800, fontSize: big ? 19 : 16, letterSpacing: -0.3));
+    final area = b.listing?.area ?? '';
+    final countdown = _countdown;
+    final details = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      StatusChip(bookingStatusLabel(b.status), tone: toneForBooking(b.status)),
+      const SizedBox(height: 6),
+      title,
+      if (!big) Text(dateRange(b.checkIn, b.checkOut), style: TextStyle(color: context.muted)),
+      if (area.isNotEmpty)
+        Text(area,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: context.muted, fontSize: 13)),
+      if (big) ...[
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+              color: Theme.of(context).scaffoldBackgroundColor, borderRadius: BorderRadius.circular(14)),
+          child: Row(children: [
+            for (final (label, day) in [('Check-in', b.checkIn), ('Check-out', b.checkOut)])
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(label, style: TextStyle(color: context.muted, fontSize: 13)),
+                  Text(weekdayDate(day), style: const TextStyle(fontWeight: FontWeight.w700)),
+                ]),
+              ),
+          ]),
+        ),
+        if (b.escrow?.status == 'held_in_escrow')
+          Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Row(children: [
+              Icon(Icons.lock_outline_rounded, size: 18, color: context.vault),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text('Your payment is held until the stay is over',
+                    style: TextStyle(color: context.vault, fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+      ],
+      if (b.canReview)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('Leave a review',
+              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
+        ),
+    ]);
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () async {
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => TripScreen(reference: b.reference)));
+          onBack();
+        },
+        child: big
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Stack(children: [
+                  NetPhoto(b.listing?.coverUrl, height: 160, width: double.infinity, radius: 0),
+                  if (countdown != null)
+                    Positioned(
+                      left: 12,
+                      top: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration:
+                            BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                        child: Text(countdown,
+                            style: const TextStyle(color: Brand.ink, fontWeight: FontWeight.w700, fontSize: 13)),
+                      ),
+                    ),
+                ]),
+                Padding(padding: const EdgeInsets.all(16), child: details),
+              ])
+            : Row(children: [
+                NetPhoto(b.listing?.coverUrl, width: 112, height: 124, radius: 0),
+                Expanded(child: Padding(padding: const EdgeInsets.all(12), child: details)),
+              ]),
       ),
     );
   }

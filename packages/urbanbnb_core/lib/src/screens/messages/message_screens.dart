@@ -75,14 +75,14 @@ class _ThreadsScreenState extends State<ThreadsScreen> {
                               child: Text(t.otherName,
                                   style: TextStyle(fontWeight: t.unread > 0 ? FontWeight.w800 : FontWeight.w600)),
                             ),
-                            Text(relative(t.lastMessageAt), style: const TextStyle(fontSize: 12, color: Brand.muted)),
+                            Text(relative(t.lastMessageAt), style: TextStyle(fontSize: 12, color: context.muted)),
                           ]),
                           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             if (t.listingTitle != null)
                               Text(t.listingTitle!, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12, color: Brand.muted)),
+                                  style: TextStyle(fontSize: 12, color: context.muted)),
                             Text(t.lastMessage ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: t.unread > 0 ? Brand.ink : Brand.muted)),
+                                style: TextStyle(color: t.unread > 0 ? Theme.of(context).colorScheme.onSurface : context.muted)),
                           ]),
                           trailing: t.unread > 0
                               ? CircleAvatar(radius: 11, backgroundColor: Brand.green,
@@ -293,7 +293,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
           Text(t?.otherName ?? 'Conversation'),
           if (t?.listingTitle != null)
             Text('${t!.listingTitle} · ${t.bookingDates ?? ''}',
-                style: const TextStyle(fontSize: 12, color: Brand.muted, fontWeight: FontWeight.w500)),
+                style: TextStyle(fontSize: 12, color: context.muted, fontWeight: FontWeight.w500)),
         ]),
       ),
       body: _error != null && t == null
@@ -319,7 +319,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
-                      color: Brand.shell,
+                      color: context.shell,
                       child: const Text('This conversation is closed.', textAlign: TextAlign.center),
                     )
                   else

@@ -14,8 +14,8 @@ class SavedScreen extends StatelessWidget {
     // Rebuild whenever a heart is toggled anywhere, and reload when a place was added.
     final wishlist = context.watch<Wishlist>();
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Saved')),
+    return HillPage(
+      header: HillHeader(title: 'Saved stays'),
       body: !session.signedIn
           ? EmptyState(
               icon: Icons.favorite_border_rounded,
@@ -40,7 +40,7 @@ class SavedScreen extends StatelessWidget {
                   : RefreshIndicator(
                       onRefresh: reload,
                       child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                         itemCount: items.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 20),
                         itemBuilder: (_, i) => ListingCard(listing: items[i]),

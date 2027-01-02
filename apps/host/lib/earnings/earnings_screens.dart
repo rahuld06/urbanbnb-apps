@@ -99,12 +99,12 @@ class _EarningsScreenState extends State<EarningsScreen> {
               const SizedBox(height: 8),
               Text(
                   'Payouts are automatic: ${s['payout_timing'] ?? '24 hours after check-out'}, if the guest has not reported a problem.',
-                  style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                  style: TextStyle(color: context.muted, fontSize: 12)),
               const SectionTitle('Statement',
                   padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
               if (_rows.isEmpty)
-                const Text('No stays yet.',
-                    style: TextStyle(color: Brand.muted)),
+                Text('No stays yet.',
+                    style: TextStyle(color: context.muted)),
               for (final r in _rows)
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
@@ -129,8 +129,8 @@ class _EarningsScreenState extends State<EarningsScreen> {
                               style:
                                   const TextStyle(fontWeight: FontWeight.w800)),
                           Text('fee ${money(_i(r['commission_minor']))}',
-                              style: const TextStyle(
-                                  fontSize: 11, color: Brand.muted)),
+                              style: TextStyle(
+                                  fontSize: 11, color: context.muted)),
                         ]),
                   ),
                 ),
@@ -176,8 +176,8 @@ class AnalyticsScreen extends StatelessWidget {
           return RefreshIndicator(
             onRefresh: reload,
             child: ListView(padding: const EdgeInsets.all(16), children: [
-              const Text('Last 12 months',
-                  style: TextStyle(color: Brand.muted)),
+              Text('Last 12 months',
+                  style: TextStyle(color: context.muted)),
               const SizedBox(height: 8),
               GridView.count(
                 crossAxisCount: 2,
@@ -354,8 +354,8 @@ class _HostReviewsScreenState extends State<HostReviewsScreen> {
                           ]),
                           if (r.createdAt != null)
                             Text(dayMonthYear(r.createdAt!),
-                                style: const TextStyle(
-                                    color: Brand.muted, fontSize: 12)),
+                                style: TextStyle(
+                                    color: context.muted, fontSize: 12)),
                           const SizedBox(height: 6),
                           Text(r.comment),
                           if (r.privateFeedback != null &&
@@ -364,18 +364,18 @@ class _HostReviewsScreenState extends State<HostReviewsScreen> {
                               margin: const EdgeInsets.only(top: 8),
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                  color: Brand.vaultWash,
+                                  color: context.vaultWash,
                                   borderRadius: BorderRadius.circular(10)),
                               child: Text(
                                   'Private note to you: ${r.privateFeedback}',
-                                  style: const TextStyle(color: Brand.vault)),
+                                  style: TextStyle(color: context.vault)),
                             ),
                           if (r.hostReply != null)
                             Container(
                               margin: const EdgeInsets.only(top: 8),
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                  color: Brand.shell,
+                                  color: context.shell,
                                   borderRadius: BorderRadius.circular(10)),
                               child: Text('Your reply: ${r.hostReply}'),
                             )

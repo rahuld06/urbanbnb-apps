@@ -79,8 +79,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset('assets/welcome-$_look.webp',
-                fit: BoxFit.cover, alignment: Alignment.bottomCenter, excludeFromSemantics: true),
+            HillScene(),
             if (film != null && film.value.isInitialized)
               FittedBox(
                 fit: BoxFit.cover,

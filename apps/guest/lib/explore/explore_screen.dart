@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
@@ -25,6 +27,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   String? _cursor;
   bool _loading = false;
   bool _hasMore = true;
+  bool _scrolled = false;
   Object? _error;
 
   @override
@@ -32,6 +35,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     super.initState();
     _refresh();
     _scroll.addListener(() {
+      final scrolled = _scroll.position.pixels > 300;
+      if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 600) {
         _more();
       }
@@ -105,90 +110,92 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     return Scaffold(
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: FloatingActionButton.extended(
+      // At the top, Map is beside the heading, where it does not cover the first stay.
+      floatingActionButton: !_scrolled ? null : FloatingActionButton.extended(
         heroTag: 'explore-map',
         onPressed: _openMap,
-        backgroundColor: Brand.ink,
+        backgroundColor: Brand.forest,
         foregroundColor: Colors.white,
+        shape: const StadiumBorder(),
         icon: const Icon(Icons.map_outlined),
         label: const Text('Map'),
       ),
-      body: SafeArea(
-        child: RefreshIndicator(
+      body: RefreshIndicator(
           onRefresh: _refresh,
           child: CustomScrollView(controller: _scroll, slivers: [
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Row(children: [
-                  Expanded(
-                    child: Material(
-                      elevation: 3,
-                      shadowColor: Colors.black26,
-                      borderRadius: BorderRadius.circular(999),
-                      color: Theme.of(context).cardTheme.color,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: _openSearch,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(10, 10, 18, 10),
-                          child: Row(children: [
-                            const CircleAvatar(
-                              backgroundColor: Brand.green,
-                              child: Icon(Icons.search_rounded,
-                                  color: Brand.onGreen),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text('Where to?',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w800)),
-                                    Text(_q.summary,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            color: Brand.muted, fontSize: 13)),
-                                  ]),
-                            ),
-                          ]),
-                        ),
+              child: HillHeader(
+                title: 'Where in the hills\nthis time?',
+                // Less picture on a short phone, so the first stay still shows.
+                height: math.min(300, MediaQuery.sizeOf(context).height * 0.38),
+                y: 0.89,
+                bottom: Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardTheme.color,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: Brand.panelShadow,
+                  ),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: _openSearch,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+                        child: Row(children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration:
+                                BoxDecoration(color: Brand.green, borderRadius: BorderRadius.circular(13)),
+                            child: const Icon(Icons.search_rounded, color: Brand.onGreen),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              const Text('Search stays',
+                                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                              Text(_q.summary,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: context.muted, fontSize: 13)),
+                            ]),
+                          ),
+                          FiltersButton(count: _q.activeFilters, onPressed: _openFilters),
+                        ]),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  FiltersButton(
-                      count: _q.activeFilters, onPressed: _openFilters),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(10, 16, 10, 0),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (final c in [Option('', 'All stays'), ...categories])
+                    _CategoryButton(
+                      option: c,
+                      selected: (_q.category ?? '') == c.value,
+                      onTap: () {
+                        _q.category = c.value.isEmpty ? null : c.value;
+                        _refresh();
+                      },
+                    ),
                 ]),
               ),
             ),
             SliverToBoxAdapter(
-              child: SizedBox(
-                height: 48,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    for (final c in [Option('', 'All stays'), ...categories])
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: ChoiceChip(
-                          label: Text(c.label),
-                          selected: (_q.category ?? '') == c.value,
-                          onSelected: (_) {
-                            _q.category = c.value.isEmpty ? null : c.value;
-                            _refresh();
-                          },
-                        ),
-                      ),
-                  ],
-                ),
+              child: SectionTitle(
+                _q.toQuery().values.every((v) => v == null) ? 'Stays to come back to' : 'Stays for your search',
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                trailing: TextButton.icon(
+                    onPressed: _openMap, icon: const Icon(Icons.map_outlined), label: const Text('Map')),
               ),
             ),
             if (_items.isEmpty && _loading)
-              const SliverPadding(
+              SliverPadding(
                 padding: EdgeInsets.fromLTRB(16, 8, 16, 96),
                 sliver: SliverToBoxAdapter(
                   child: Skeleton(
@@ -204,10 +211,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
               )
             else if (_items.isEmpty && _error != null)
               SliverFillRemaining(
+                  hasScrollBody: false,
                   child: ErrorRetry(
                       message: errorText(_error!), onRetry: _refresh))
             else if (_items.isEmpty)
               SliverFillRemaining(
+                hasScrollBody: false,
                 child: EmptyState(
                   icon: Icons.travel_explore_rounded,
                   title: 'No stays match your search',
@@ -249,9 +258,63 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
           ]),
         ),
-      ),
     );
   }
+}
+
+/// A type of stay, as a picture button.
+class _CategoryButton extends StatelessWidget {
+  const _CategoryButton({required this.option, required this.selected, required this.onTap});
+  final Option option;
+  final bool selected;
+  final VoidCallback onTap;
+
+  static const _icons = {
+    '': Icons.home_rounded,
+    'homestay': Icons.cottage_outlined,
+    'heritage_home': Icons.account_balance_outlined,
+    'tea_estate': Icons.eco_outlined,
+    'hill_view': Icons.landscape_outlined,
+    'riverside': Icons.water_rounded,
+    'private_villa': Icons.villa_outlined,
+    'city_apartment': Icons.apartment_rounded,
+    'cabin': Icons.cabin_rounded,
+    'workation_ready': Icons.laptop_mac_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: SizedBox(
+            width: 82,
+            child: Column(children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: selected ? context.picked : Theme.of(context).cardTheme.color,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: selected ? context.picked : Theme.of(context).dividerTheme.color!),
+                ),
+                child: Icon(_icons[option.value] ?? Icons.other_houses_outlined,
+                    color: selected ? context.onPicked : Theme.of(context).colorScheme.primary),
+              ),
+              const SizedBox(height: 6),
+              Text(option.label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12, height: 1.2, fontWeight: selected ? FontWeight.w700 : FontWeight.w600)),
+            ]),
+          ),
+        ),
+      );
 }
 
 class ListingCard extends StatelessWidget {
@@ -275,70 +338,91 @@ class ListingCard extends StatelessWidget {
                 infants: query?.infants ?? 0,
                 pets: query?.pets ?? 0)),
       ),
-      borderRadius: BorderRadius.circular(16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Stack(children: [
-          AspectRatio(
-              aspectRatio: 4 / 3,
-              child: NetPhoto(listing.coverUrl, radius: 16)),
-          Positioned(
-            right: 8,
-            top: 8,
-            child: HeartButton(
-              listing.id,
-              style: IconButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.9)),
-              color: Brand.ink,
+      borderRadius: BorderRadius.circular(20),
+      child: Stack(children: [
+        AspectRatio(
+            aspectRatio: 4 / 3, child: NetPhoto(listing.coverUrl, radius: 20)),
+        // Keeps the white text readable on any photo.
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0.3, 0.62, 1],
+                  colors: [Color(0x0004180F), Color(0x9904180F), Color(0xE604180F)]),
             ),
           ),
-          if (listing.instantBook)
-            Positioned(
-              left: 10,
-              top: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(999)),
-                child: const Row(children: [
-                  Icon(Icons.bolt_rounded, size: 14, color: Brand.greenDeep),
-                  Text('Instant book',
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Brand.ink)),
+        ),
+        Positioned(
+          right: 8,
+          top: 8,
+          child: HeartButton(
+            listing.id,
+            style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.9)),
+            color: Brand.ink,
+          ),
+        ),
+        if (listing.instantBook)
+          Positioned(
+            left: 12,
+            top: 14,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999)),
+              child: const Row(children: [
+                Icon(Icons.bolt_rounded, size: 14, color: Brand.greenDeep),
+                Text('Instant book',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Brand.ink)),
+              ]),
+            ),
+          ),
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 14,
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.35),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(listing.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 19, letterSpacing: -0.3)),
+                  Text('${meta?.categoryLabel(listing.category) ?? ''} · ${listing.area}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                      '${plural(listing.maxGuests, 'guest')} · ${plural(listing.bedrooms, 'bedroom')}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
                 ]),
               ),
-            ),
-        ]),
-        const SizedBox(height: 10),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Text(listing.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(width: 12),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                if (listing.ratingCount > 0)
+                  Row(children: [
+                    const Icon(Icons.star_rounded, size: 17, color: Brand.gold),
+                    Text(' ${listing.ratingAvg.toStringAsFixed(2)}',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ])
+                else
+                  const Text('New', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text(money(listing.nightlyPriceMinor),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19)),
+                const Text('a night'),
+              ]),
+            ]),
           ),
-          if (listing.ratingCount > 0) ...[
-            const Icon(Icons.star_rounded, size: 18, color: Brand.gold),
-            Text(' ${listing.ratingAvg.toStringAsFixed(2)}',
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-          ] else
-            const Text('New', style: TextStyle(fontWeight: FontWeight.w600)),
-        ]),
-        Text('${meta?.categoryLabel(listing.category) ?? ''} · ${listing.area}',
-            style: const TextStyle(color: Brand.muted)),
-        Text(
-            '${plural(listing.maxGuests, 'guest')} · ${plural(listing.bedrooms, 'bedroom')}',
-            style: const TextStyle(color: Brand.muted)),
-        const SizedBox(height: 4),
-        Text.rich(TextSpan(children: [
-          TextSpan(
-              text: money(listing.nightlyPriceMinor),
-              style: const TextStyle(fontWeight: FontWeight.w800)),
-          const TextSpan(text: ' night'),
-        ])),
+        ),
       ]),
     );
   }
@@ -349,20 +433,7 @@ class ListingCardSkeleton extends StatelessWidget {
   const ListingCardSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) => const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(aspectRatio: 4 / 3, child: SkeletonBox(radius: 16)),
-            SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: SkeletonText(width: 200, size: 16)),
-              SkeletonText(width: 40),
-            ]),
-            SkeletonText(width: 160),
-            SkeletonText(width: 140),
-            SizedBox(height: 4),
-            SkeletonText(width: 100),
-          ]);
+  Widget build(BuildContext context) => AspectRatio(aspectRatio: 4 / 3, child: SkeletonBox(radius: 20));
 }
 
 // ---------------------------------------------------------------------------
@@ -499,8 +570,8 @@ class _SearchSheetState extends State<_SearchSheet> {
               onChanged: (v) => setState(() => _pets = v),
             ),
             const SizedBox(height: 4),
-            const Text('Price, rooms, amenities and more are under Filters.',
-                style: TextStyle(color: Brand.muted, fontSize: 12)),
+            Text('Price, rooms, amenities and more are under Filters.',
+                style: TextStyle(color: context.muted, fontSize: 12)),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: () {
@@ -546,7 +617,7 @@ class _GuestRow extends StatelessWidget {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-            Text(sub, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+            Text(sub, style: TextStyle(color: context.muted, fontSize: 12)),
           ]),
         ),
         IconButton.outlined(

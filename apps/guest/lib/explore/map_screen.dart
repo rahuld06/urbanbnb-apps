@@ -406,7 +406,7 @@ class _PinCard extends StatelessWidget {
                         Text(pin.area,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Brand.muted)),
+                            style: TextStyle(color: context.muted)),
                       const SizedBox(height: 4),
                       Row(children: [
                         Text.rich(TextSpan(children: [
@@ -426,7 +426,7 @@ class _PinCard extends StatelessWidget {
                       ]),
                     ]),
               ),
-              const Icon(Icons.chevron_right_rounded, color: Brand.muted),
+              Icon(Icons.chevron_right_rounded, color: context.muted),
             ]),
           ),
         ),

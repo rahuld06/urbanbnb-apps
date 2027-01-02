@@ -18,8 +18,8 @@ class _ListingsScreenState extends State<ListingsScreen> {
   @override
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Your listings')),
+    return HillPage(
+      header: HillHeader(title: 'Your listings'),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           await Navigator.push(context,
@@ -31,7 +31,7 @@ class _ListingsScreenState extends State<ListingsScreen> {
       ),
       body: AsyncView<List<Listing>>(
         skeleton: SkeletonList(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
           separator: const SizedBox(height: 12),
           children: List.filled(
               7, const SkeletonPhotoCard(photoHeight: 100, lines: 2)),
@@ -49,7 +49,7 @@ class _ListingsScreenState extends State<ListingsScreen> {
             : RefreshIndicator(
                 onRefresh: reload,
                 child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
                   itemCount: items.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, i) {
@@ -95,8 +95,8 @@ class _ListingsScreenState extends State<ListingsScreen> {
                                         '${l.area} · ${money(l.nightlyPriceMinor)}/night',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            color: Brand.muted)),
+                                        style: TextStyle(
+                                            color: context.muted)),
                                   ]),
                             ),
                           ),
@@ -280,7 +280,7 @@ class _ListingManageScreenState extends State<ListingManageScreen> {
               if (photos.length < minPhotos)
                 Text(
                     'Add at least $minPhotos photos, each at least 1024 pixels wide. Light, wide shots of every room work best.',
-                    style: const TextStyle(color: Brand.muted, fontSize: 13)),
+                    style: TextStyle(color: context.muted, fontSize: 13)),
               const SizedBox(height: 8),
               GridView.builder(
                 shrinkWrap: true,
@@ -549,8 +549,8 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
         ),
         const SectionTitle('Location',
             padding: EdgeInsets.fromLTRB(0, 24, 0, 8)),
-        const Text('Guests only see the area until you accept their booking.',
-            style: TextStyle(color: Brand.muted, fontSize: 13)),
+        Text('Guests only see the area until you accept their booking.',
+            style: TextStyle(color: context.muted, fontSize: 13)),
         const SizedBox(height: 8),
         TextField(
             controller: _address1,
@@ -647,9 +647,9 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
           ),
         ]),
         const SizedBox(height: 4),
-        const Text(
+        Text(
             'UrbanBnB keeps a small commission from each stay; you see the exact amount on every booking.',
-            style: TextStyle(color: Brand.muted, fontSize: 12)),
+            style: TextStyle(color: context.muted, fontSize: 12)),
         const SectionTitle('House rules',
             padding: EdgeInsets.fromLTRB(0, 24, 0, 8)),
         Row(children: [

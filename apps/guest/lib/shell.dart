@@ -62,7 +62,10 @@ class _GuestShellState extends State<GuestShell> {
       const ExploreScreen(),
       const SavedScreen(),
       const TripsScreen(),
-      const Scaffold(body: SafeArea(child: _Inbox())),
+      HillPage(
+        header: HillHeader(title: 'Inbox'),
+        body: ThreadsScreen(as: 'guest', showAppBar: false),
+      ),
       const ProfileScreen(),
     ];
 
@@ -77,7 +80,8 @@ class _GuestShellState extends State<GuestShell> {
           ),
         ),
       ]),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: SoftNavBar(
+        child: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) {
           setState(() => _tab = i);
@@ -95,19 +99,7 @@ class _GuestShellState extends State<GuestShell> {
           const NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Profile'),
         ],
       ),
+      ),
     );
   }
-}
-
-class _Inbox extends StatelessWidget {
-  const _Inbox();
-
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text('Inbox', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-        ),
-        const Expanded(child: ThreadsScreen(as: 'guest', showAppBar: false)),
-      ]);
 }

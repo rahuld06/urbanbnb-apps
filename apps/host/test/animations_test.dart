@@ -77,7 +77,7 @@ void main() {
 
   final screens = <String, (Widget, String)>{
     'bookings': (const BookingsScreen(), 'Asha'),
-    'home': (DashboardScreen(onOpenTab: (_) {}), 'Held in escrow'),
+    'home': (DashboardScreen(onOpenTab: (_) {}), 'Held'),
     'earnings': (const EarningsScreen(), 'Held in escrow'),
     'performance': (const AnalyticsScreen(), 'Your earnings'),
   };

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../state/session.dart';
 import '../../state/social_auth.dart';
+import '../../ui/hill_page.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 
@@ -58,92 +59,99 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(automaticallyImplyLeading: widget.allowPop),
       body: SafeArea(
+        top: false,
         child: Form(
           key: _form,
-          child: ListView(padding: const EdgeInsets.all(20), children: [
-            Image.asset('assets/logo.png', package: 'urbanbnb_core', height: 44, alignment: Alignment.centerLeft),
-            const SizedBox(height: 24),
-            Text(widget.title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-            if (widget.subtitle != null) ...[
-              const SizedBox(height: 6),
-              Text(widget.subtitle!, style: const TextStyle(color: Brand.muted)),
-            ],
-            const SizedBox(height: 24),
-            if (SocialAuth.available) ...[
-              OutlinedButton.icon(
-                onPressed: _google,
-                icon: const Icon(Icons.g_mobiledata_rounded, size: 30),
-                label: const Text('Continue with Google'),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final ok = await Navigator.push<bool>(
-                      context, MaterialPageRoute(builder: (_) => const PhoneLoginScreen()));
-                  if (ok == true) await _done();
-                },
-                icon: const Icon(Icons.phone_iphone_rounded),
-                label: const Text('Continue with phone number'),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 18),
-                child: Row(children: [
-                  Expanded(child: Divider()),
-                  Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('or', style: TextStyle(color: Brand.muted))),
-                  Expanded(child: Divider()),
-                ]),
-              ),
-            ],
-            TextFormField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              decoration: InputDecoration(labelText: 'Email', errorText: _error?.field('email')),
-              validator: (v) => (v == null || !v.contains('@')) ? 'Enter your email address' : null,
+          child: ListView(padding: EdgeInsets.zero, children: [
+            HillHeader(
+              title: widget.title,
+              leading: widget.allowPop && Navigator.canPop(context) ? const BackButton() : null,
+              height: 260,
+              y: 0.86,
             ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _password,
-              obscureText: _hide,
-              autofillHints: const [AutofillHints.password],
-              decoration: InputDecoration(
-                labelText: 'Password',
-                errorText: _error?.field('password'),
-                suffixIcon: IconButton(
-                  icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                  onPressed: () => setState(() => _hide = !_hide),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (widget.subtitle != null) ...[
+                  Text(widget.subtitle!, style: TextStyle(color: context.muted)),
+                ],
+                const SizedBox(height: 24),
+                if (SocialAuth.available) ...[
+                  OutlinedButton.icon(
+                    onPressed: _google,
+                    icon: const Icon(Icons.g_mobiledata_rounded, size: 30),
+                    label: const Text('Continue with Google'),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final ok = await Navigator.push<bool>(
+                          context, MaterialPageRoute(builder: (_) => const PhoneLoginScreen()));
+                      if (ok == true) await _done();
+                    },
+                    icon: const Icon(Icons.phone_iphone_rounded),
+                    label: const Text('Continue with phone number'),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                    child: Row(children: [
+                      Expanded(child: Divider()),
+                      Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('or', style: TextStyle(color: context.muted))),
+                      Expanded(child: Divider()),
+                    ]),
+                  ),
+                ],
+                TextFormField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: InputDecoration(labelText: 'Email', errorText: _error?.field('email')),
+                  validator: (v) => (v == null || !v.contains('@')) ? 'Enter your email address' : null,
                 ),
-              ),
-              validator: (v) => (v == null || v.isEmpty) ? 'Enter your password' : null,
-              onFieldSubmitted: (_) => _login(),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _password,
+                  obscureText: _hide,
+                  autofillHints: const [AutofillHints.password],
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    errorText: _error?.field('password'),
+                    suffixIcon: IconButton(
+                      icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                      onPressed: () => setState(() => _hide = !_hide),
+                    ),
+                  ),
+                  validator: (v) => (v == null || v.isEmpty) ? 'Enter your password' : null,
+                  onFieldSubmitted: (_) => _login(),
+                ),
+                if (_error != null && _error!.fieldErrors.isEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(_error!.message, style: const TextStyle(color: Brand.danger)),
+                ],
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordScreen())),
+                    child: const Text('Forgot password?'),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                BusyButton(label: 'Sign in', onPressed: _login),
+                const SizedBox(height: 16),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const Text('New to UrbanBnB?'),
+                  TextButton(
+                    onPressed: () async {
+                      final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const RegisterScreen()));
+                      if (ok == true) await _done();
+                    },
+                    child: const Text('Create an account'),
+                  ),
+                ]),
+                if (widget.footer != null) widget.footer!,
+              ]),
             ),
-            if (_error != null && _error!.fieldErrors.isEmpty) ...[
-              const SizedBox(height: 12),
-              Text(_error!.message, style: const TextStyle(color: Brand.danger)),
-            ],
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordScreen())),
-                child: const Text('Forgot password?'),
-              ),
-            ),
-            const SizedBox(height: 4),
-            BusyButton(label: 'Sign in', onPressed: _login),
-            const SizedBox(height: 16),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Text('New to UrbanBnB?'),
-              TextButton(
-                onPressed: () async {
-                  final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const RegisterScreen()));
-                  if (ok == true) await _done();
-                },
-                child: const Text('Create an account'),
-              ),
-            ]),
-            if (widget.footer != null) widget.footer!,
           ]),
         ),
       ),
@@ -238,8 +246,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: 20),
             BusyButton(label: 'Create account', onPressed: _submit),
             const SizedBox(height: 12),
-            const Text('By creating an account you agree to the UrbanBnB terms and privacy policy.',
-                style: TextStyle(color: Brand.muted, fontSize: 12)),
+            Text('By creating an account you agree to the UrbanBnB terms and privacy policy.',
+                style: TextStyle(color: context.muted, fontSize: 12)),
           ]),
         ),
       ),

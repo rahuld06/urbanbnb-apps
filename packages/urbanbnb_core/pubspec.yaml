@@ -34,3 +34,9 @@ dev_dependencies:
 flutter:
   assets:
     - assets/logo.png
+    - assets/welcome-day.webp
+    - assets/welcome-night.webp
+  fonts:
+    - family: Figtree # licence: fonts/OFL.txt
+      fonts:
+        - asset: fonts/Figtree.ttf

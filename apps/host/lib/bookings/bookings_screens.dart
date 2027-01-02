@@ -19,11 +19,8 @@ class BookingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: _tabs.length,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Bookings'),
-          bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [for (final t in _tabs.values) Tab(text: t)]),
-        ),
+      child: HillPage(
+        header: HillHeader(title: 'Bookings', height: 176, bottom: HillTabs([..._tabs.values], scrolls: true)),
         body: TabBarView(children: [for (final f in _tabs.keys) _BookingList(filter: f)]),
       ),
     );
@@ -67,6 +64,37 @@ class _BookingListState extends State<_BookingList> with AutomaticKeepAliveClien
   }
 }
 
+/// Asks first. True once the server has accepted it.
+Future<bool> acceptRequest(BuildContext context, String reference) async {
+  if (!await confirm(context, 'Accept this booking?',
+      'The guest\'s payment is captured into escrow and the dates are yours to host.', yes: 'Accept')) {
+    return false;
+  }
+  if (!context.mounted) return false;
+  return _answer(context, reference, 'approve', null, 'Accepted. The guest has been told.');
+}
+
+/// Asks for an optional reason first. True once the server has declined it.
+Future<bool> declineRequest(BuildContext context, String reference) async {
+  final reason = await promptText(context, 'Decline this request?',
+      hint: 'A short reason for the guest (optional)', action: 'Decline');
+  if (reason == null || !context.mounted) return false;
+  return _answer(context, reference, 'decline', {'reason': reason.isEmpty ? null : reason},
+      'Declined. The guest\'s payment hold is released.');
+}
+
+Future<bool> _answer(
+    BuildContext context, String reference, String answer, Map<String, dynamic>? body, String done) async {
+  try {
+    await context.read<Session>().api.post('/host/booking-requests/$reference/$answer', body);
+    if (context.mounted) showSnack(context, done);
+    return true;
+  } catch (e) {
+    if (context.mounted) showSnack(context, errorText(e), error: true);
+    return false;
+  }
+}
+
 class HostBookingCard extends StatelessWidget {
   const HostBookingCard({super.key, required this.booking, required this.onChanged});
   final Booking booking;
@@ -85,7 +113,8 @@ class HostBookingCard extends StatelessWidget {
         },
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Row(children: [
+          child: Column(children: [
+           Row(children: [
             SizedBox(width: 64, height: 64, child: NetPhoto(b.listing?.coverUrl)),
             const SizedBox(width: 12),
             Expanded(
@@ -97,14 +126,38 @@ class HostBookingCard extends StatelessWidget {
                   StatusChip(bookingStatusLabel(b.status), tone: toneForBooking(b.status)),
                 ]),
                 Text(b.listing?.title ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Brand.muted)),
+                    style: TextStyle(color: context.muted)),
                 Text('${dateRange(b.checkIn, b.checkOut)} · ${plural(b.guests, 'guest')}',
                     style: const TextStyle(fontSize: 13)),
                 if (b.status == 'requested' && b.hostResponseDueAt != null)
                   Text('Answer by ${dateTime(b.hostResponseDueAt!)}',
-                      style: const TextStyle(color: Brand.vault, fontSize: 12, fontWeight: FontWeight.w700)),
+                      style: TextStyle(color: context.vault, fontSize: 12, fontWeight: FontWeight.w700)),
               ]),
             ),
+           ]),
+            if (b.status == 'requested') ...[
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: BusyButton(
+                    label: 'Decline',
+                    outlined: true,
+                    onPressed: () async {
+                      if (await declineRequest(context, b.reference)) await onChanged();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: BusyButton(
+                    label: 'Accept',
+                    onPressed: () async {
+                      if (await acceptRequest(context, b.reference)) await onChanged();
+                    },
+                  ),
+                ),
+              ]),
+            ],
           ]),
         ),
       ),
@@ -156,31 +209,13 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
   }
 
   Future<void> _approve() async {
-    if (!await confirm(context, 'Accept this booking?',
-        'The guest\'s payment is captured into escrow and the dates are yours to host.', yes: 'Accept')) {
-      return;
-    }
-    try {
-      await _api.post('/host/booking-requests/${widget.reference}/approve');
-      _justAccepted = true;
-      if (mounted) showSnack(context, 'Accepted. The guest has been told.');
-      _key.currentState?.reload();
-    } catch (e) {
-      if (mounted) showSnack(context, errorText(e), error: true);
-    }
+    if (!await acceptRequest(context, widget.reference)) return;
+    _justAccepted = true;
+    _key.currentState?.reload();
   }
 
   Future<void> _decline() async {
-    final reason = await promptText(context, 'Decline this request?',
-        hint: 'A short reason for the guest (optional)', action: 'Decline');
-    if (reason == null) return;
-    try {
-      await _api.post('/host/booking-requests/${widget.reference}/decline', {'reason': reason.isEmpty ? null : reason});
-      if (mounted) showSnack(context, 'Declined. The guest\'s payment hold is released.');
-      _key.currentState?.reload();
-    } catch (e) {
-      if (mounted) showSnack(context, errorText(e), error: true);
-    }
+    if (await declineRequest(context, widget.reference)) _key.currentState?.reload();
   }
 
   /// At arrival the guest scans this QR from the host's phone.
@@ -263,12 +298,12 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
                     Text(b.guestName ?? 'Guest', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                     if (!b.guestVerified && b.guestKyc != null)
                       Text(b.guestKyc == 'pending' ? 'ID submitted, being checked' : 'ID not verified yet',
-                          style: const TextStyle(color: Brand.vault)),
+                          style: TextStyle(color: context.vault)),
                     if (b.guestVerified)
-                      const Row(children: [
+                      Row(children: [
                         Icon(Icons.verified_rounded, size: 16, color: Brand.greenDeep),
                         SizedBox(width: 4),
-                        Text('Identity verified', style: TextStyle(color: Brand.muted)),
+                        Text('Identity verified', style: TextStyle(color: context.muted)),
                       ]),
                   ]),
                 ),
@@ -302,7 +337,7 @@ class _HostBookingScreenState extends State<HostBookingScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text('Answer by ${dateTime(b.hostResponseDueAt!)} or the request expires.',
-                        style: const TextStyle(color: Brand.vault, fontWeight: FontWeight.w700)),
+                        style: TextStyle(color: context.vault, fontWeight: FontWeight.w700)),
                   ),
                 BusyButton(label: 'Accept booking', icon: Icons.check_rounded, onPressed: _approve),
                 const SizedBox(height: 10),

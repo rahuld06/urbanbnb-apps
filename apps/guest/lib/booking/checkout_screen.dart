@@ -194,7 +194,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 .animate(value: still ? 1 : 0, autoPlay: !still)
                 .fadeIn(duration: 150.ms)
                 .scaleXY(begin: 0.5, end: 1, duration: 300.ms, curve: Curves.easeOutBack)
-            : const Icon(Icons.hourglass_top_rounded, color: Brand.muted, size: 44),
+            : Icon(Icons.hourglass_top_rounded, color: context.muted, size: 44),
         title: Text(verified ? 'Payment successful' : 'Confirming your payment'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (!verified)
@@ -282,7 +282,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w800)),
                             Text(l.area,
-                                style: const TextStyle(color: Brand.muted)),
+                                style: TextStyle(color: context.muted)),
                             if (l.ratingCount > 0)
                               Row(children: [
                                 const Icon(Icons.star_rounded,
@@ -353,10 +353,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     onPressed: (_paying || !q.available) ? null : _pay,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                       'Payments are processed securely by Razorpay. Cards, UPI and net banking accepted.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Brand.muted, fontSize: 12)),
+                      style: TextStyle(color: context.muted, fontSize: 12)),
                 ]),
     );
   }

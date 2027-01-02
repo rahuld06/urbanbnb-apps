@@ -80,8 +80,8 @@ class _HostShellState extends State<HostShell> {
               DashboardScreen(onOpenTab: (i) => setState(() => _tab = i)),
               const BookingsScreen(),
               const ListingsScreen(),
-              Scaffold(
-                appBar: AppBar(title: const Text('Inbox')),
+              HillPage(
+                header: HillHeader(title: 'Inbox'),
                 body: const ThreadsScreen(as: 'host', showAppBar: false),
               ),
               const MenuScreen(),
@@ -89,7 +89,8 @@ class _HostShellState extends State<HostShell> {
           ),
         ),
       ]),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: SoftNavBar(
+        child: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) {
           setState(() => _tab = i);
@@ -106,6 +107,7 @@ class _HostShellState extends State<HostShell> {
           ),
           const NavigationDestination(icon: Icon(Icons.menu_rounded), label: 'Menu'),
         ],
+      ),
       ),
     );
   }

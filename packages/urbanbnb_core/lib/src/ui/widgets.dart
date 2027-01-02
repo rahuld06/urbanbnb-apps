@@ -135,7 +135,7 @@ class ErrorRetry extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.cloud_off_rounded, size: 48, color: Brand.muted),
+            Icon(Icons.cloud_off_rounded, size: 48, color: context.muted),
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
@@ -167,7 +167,7 @@ class EmptyState extends StatelessWidget {
                 textAlign: TextAlign.center),
             if (message != null) ...[
               const SizedBox(height: 8),
-              Text(message!, textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted)),
+              Text(message!, textAlign: TextAlign.center, style: TextStyle(color: context.muted)),
             ],
             if (action != null) ...[const SizedBox(height: 20), action!],
           ]),
@@ -264,7 +264,10 @@ class SectionTitle extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: Text(text,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontSize: 19, letterSpacing: -0.4, fontWeight: FontWeight.w800)),
           ),
           if (trailing != null) trailing!,
         ]),
@@ -282,7 +285,7 @@ class InfoRow extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text(label, style: TextStyle(color: bold ? null : Brand.muted, fontWeight: bold ? FontWeight.w700 : null))),
+          Expanded(child: Text(label, style: TextStyle(color: bold ? null : context.muted, fontWeight: bold ? FontWeight.w700 : null))),
           const SizedBox(width: 12),
           Flexible(
             child: Text(value,
@@ -306,13 +309,13 @@ class StatTile extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               if (icon != null) ...[Icon(icon, size: 18, color: Brand.greenDeep), const SizedBox(width: 6)],
-              Expanded(child: Text(label, style: const TextStyle(color: Brand.muted, fontSize: 13))),
+              Expanded(child: Text(label, style: TextStyle(color: context.muted, fontSize: 13))),
             ]),
             const SizedBox(height: 6),
             Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
             if (hint != null) ...[
               const SizedBox(height: 2),
-              Text(hint!, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+              Text(hint!, style: TextStyle(color: context.muted, fontSize: 12)),
             ],
           ]),
         ),
