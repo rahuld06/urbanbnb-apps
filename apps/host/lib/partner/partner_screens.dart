@@ -66,13 +66,15 @@ class _PartnerShellState extends State<PartnerShell> {
           ]),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.card_giftcard_rounded), label: 'Refer & Earn'),
-          NavigationDestination(icon: Icon(Icons.payments_outlined), label: 'Earnings / Payouts'),
-        ],
+      bottomNavigationBar: SoftNavBar(
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) => setState(() => _tab = i),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.card_giftcard_rounded), label: 'Refer & Earn'),
+            NavigationDestination(icon: Icon(Icons.payments_outlined), label: 'Earnings / Payouts'),
+          ],
+        ),
       ),
     );
   }
@@ -100,8 +102,8 @@ class _PartnerShellState extends State<PartnerShell> {
       Text('We pay to: ${d['payout_account'] ?? 'no account on file yet. Write to us to add one.'}'),
       const SectionTitle('Rewards', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
       if (rewards.isEmpty)
-        const Text('No earnings yet. Each reward appears here with its bank reference.',
-            style: TextStyle(color: Brand.muted)),
+        Text('No earnings yet. Each reward appears here with its bank reference.',
+            style: TextStyle(color: context.muted)),
       for (final r in rewards)
         Card(
           margin: const EdgeInsets.only(bottom: 8),

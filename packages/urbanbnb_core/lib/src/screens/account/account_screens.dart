@@ -246,9 +246,9 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Set a password')),
       body: ListView(padding: const EdgeInsets.all(20), children: [
-        const Text(
+        Text(
           'You signed in with Google or phone. Set a password so you can also sign in with your email.',
-          style: TextStyle(color: Brand.muted),
+          style: TextStyle(color: context.muted),
         ),
         const SizedBox(height: 20),
         TextField(
@@ -319,11 +319,11 @@ class _EmailPreferencesScreenState extends State<EmailPreferencesScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Email preferences')),
       body: ListView(children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.all(16),
           child: Text(
               'Booking confirmations, payments and security emails always arrive. Choose the rest:',
-              style: TextStyle(color: Brand.muted)),
+              style: TextStyle(color: context.muted)),
         ),
         for (final o in options)
           SwitchListTile(
@@ -459,7 +459,7 @@ class NotificationsScreen extends StatelessWidget {
                           n.read
                               ? Icons.notifications_none_rounded
                               : Icons.notifications_active_rounded,
-                          color: n.read ? Brand.muted : Brand.greenDeep),
+                          color: n.read ? context.muted : Brand.greenDeep),
                       title: Text(n.title,
                           style: TextStyle(
                               fontWeight:
@@ -490,14 +490,14 @@ class VerifyEmailBanner extends StatelessWidget {
     if (a == null || a.emailVerified || a.needsEmail)
       return const SizedBox.shrink();
     return Container(
-      color: Brand.vaultWash,
+      color: context.vaultWash,
       padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
       child: Row(children: [
-        const Icon(Icons.mark_email_unread_outlined, color: Brand.vault),
+        Icon(Icons.mark_email_unread_outlined, color: context.vault),
         const SizedBox(width: 10),
         Expanded(
             child: Text('Confirm ${a.email} so booking emails reach you.',
-                style: const TextStyle(color: Brand.vault))),
+                style: TextStyle(color: context.vault))),
         TextButton(
           onPressed: () async {
             try {

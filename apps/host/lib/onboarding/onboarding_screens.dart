@@ -206,7 +206,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             },
             child: ListView(padding: const EdgeInsets.all(16), children: [
               Card(
-                color: status == 'rejected' ? const Color(0xFFFDF3F1) : Brand.vaultWash,
+                color: status == 'rejected' ? context.dangerWash : context.vaultWash,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -239,7 +239,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
               const SectionTitle('2. Verify your identity and property', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
               if (contactsMissing.isNotEmpty)
-                const Text('Verify your mobile number and Gmail first.', style: TextStyle(color: Brand.muted))
+                Text('Verify your mobile number and Gmail first.', style: TextStyle(color: context.muted))
               else
                 for (final doc in docs) _DocTile(doc: doc.cast<String, dynamic>(), onChanged: reload),
               const SectionTitle('3. Where your payouts go', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
@@ -361,7 +361,7 @@ class _DocTile extends StatelessWidget {
             StatusChip(label, tone: tone),
           ]),
           const SizedBox(height: 4),
-          Text('${doc['help'] ?? ''}', style: const TextStyle(color: Brand.muted, fontSize: 13)),
+          Text('${doc['help'] ?? ''}', style: TextStyle(color: context.muted, fontSize: 13)),
           if (file?['rejection_reason'] != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -370,7 +370,7 @@ class _DocTile extends StatelessWidget {
           if (file != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text('${file['file_name']}', style: const TextStyle(fontSize: 12, color: Brand.muted)),
+              child: Text('${file['file_name']}', style: TextStyle(fontSize: 12, color: context.muted)),
             ),
           if (status != 'verified' && status != 'approved')
             Padding(
@@ -446,9 +446,9 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
           Text(current['label'] == null ? 'Add where your money goes' : 'Change payout account',
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
           const SizedBox(height: 4),
-          const Text('Use an account in your own name; it must match your PAN. We check it before your first payout, '
+          Text('Use an account in your own name; it must match your PAN. We check it before your first payout, '
               'and payouts pause for a day after any change so nobody else can redirect your money.',
-              style: TextStyle(color: Brand.muted)),
+              style: TextStyle(color: context.muted)),
           const SizedBox(height: 12),
           SegmentedButton<String>(
             segments: const [
@@ -500,9 +500,9 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
               decoration: const InputDecoration(labelText: 'Re-enter account number'),
             ),
             const SizedBox(height: 8),
-            const Text('Also upload a photo of a cancelled cheque or your passbook front page under '
+            Text('Also upload a photo of a cancelled cheque or your passbook front page under '
                 '"Verify your identity and property", so we can match the account to you.',
-                style: TextStyle(color: Brand.muted, fontSize: 13)),
+                style: TextStyle(color: context.muted, fontSize: 13)),
           ] else
             TextField(
               controller: _vpa,
@@ -582,9 +582,9 @@ class AddPhoneCard extends StatelessWidget {
     final session = context.watch<Session>();
     if ((session.account?.phone ?? '').isNotEmpty) return const SizedBox.shrink();
     return Card(
-      color: Brand.vaultWash,
+      color: context.vaultWash,
       child: ListTile(
-        leading: const Icon(Icons.phone_iphone_rounded, color: Brand.vault),
+        leading: Icon(Icons.phone_iphone_rounded, color: context.vault),
         title: const Text('Add your mobile number'),
         subtitle: const Text('So guests and our team can reach you about bookings.'),
         trailing: const Icon(Icons.chevron_right),

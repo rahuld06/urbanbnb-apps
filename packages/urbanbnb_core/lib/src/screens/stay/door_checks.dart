@@ -240,7 +240,7 @@ class _DoorChecklistScreenState extends State<DoorChecklistScreen> {
                       widget.kind == 'check_in'
                           ? 'Untick anything that is not right. Your host and our team are told.'
                           : 'Untick anything that is not right. The guest and our team get a copy.',
-                      style: const TextStyle(color: Brand.body)),
+                      style: TextStyle(color: context.muted)),
                   const SizedBox(height: 8),
                   for (final i in items)
                     CheckboxListTile(
@@ -302,7 +302,7 @@ class InspectionsView extends StatelessWidget {
               Text(i['kind'] == 'check_in' ? 'Check-in room check' : 'Check-out inspection',
                   style: const TextStyle(fontWeight: FontWeight.w700)),
               Text(i['all_ok'] == true ? 'All in order' : 'Problems reported',
-                  style: TextStyle(color: i['all_ok'] == true ? Brand.greenDeep : Brand.vault)),
+                  style: TextStyle(color: i['all_ok'] == true ? Brand.greenDeep : context.vault)),
               for (final c in (i['checklist'] as List? ?? const []).cast<Map>())
                 Text('${c['ok'] == true ? '✓' : '✗'} ${c['label']}', style: const TextStyle(fontSize: 13)),
               if ((i['notes'] ?? '').toString().isNotEmpty) Text('Note: ${i['notes']}', style: const TextStyle(fontSize: 13)),

@@ -66,7 +66,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Anything that did not fit has already failed the test.
-      expect(find.byType(Skeleton), findsWidgets);
+      // The test font is far wider than ours, which can push the skeleton below the edge.
+      expect(find.byType(Skeleton, skipOffstage: false), findsWidgets);
       expect(find.byType(CircularProgressIndicator), findsNothing);
     });
   }

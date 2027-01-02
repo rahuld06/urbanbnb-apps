@@ -285,7 +285,7 @@ class _ListingScreenState extends State<ListingScreen> {
                       ?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               Text('${meta?.categoryLabel(l.category) ?? ''} in ${l.area}',
-                  style: const TextStyle(color: Brand.muted)),
+                  style: TextStyle(color: context.muted)),
               const SizedBox(height: 4),
               Text(
                   '${plural(l.maxGuests, 'guest')} · ${plural(l.bedrooms, 'bedroom')} · ${plural(l.beds, 'bed')} · '
@@ -312,7 +312,7 @@ class _ListingScreenState extends State<ListingScreen> {
                         u.id == _unitId
                             ? Icons.radio_button_checked
                             : Icons.radio_button_unchecked,
-                        color: u.id == _unitId ? Brand.greenDeep : Brand.muted),
+                        color: u.id == _unitId ? Brand.greenDeep : context.muted),
                     title: Text(u.name),
                     subtitle: Text(
                         'Up to ${plural(u.maxGuests, 'guest')} · ${money(u.nightlyPriceMinor)} night'),
@@ -333,13 +333,13 @@ class _ListingScreenState extends State<ListingScreen> {
                             style:
                                 const TextStyle(fontWeight: FontWeight.w700)),
                         if (l.hostVerified)
-                          const Row(children: [
+                          Row(children: [
                             Icon(Icons.verified_rounded,
                                 size: 16, color: Brand.greenDeep),
                             SizedBox(width: 4),
                             Text('ID, PAN and property verified',
                                 style: TextStyle(
-                                    color: Brand.muted, fontSize: 13)),
+                                    color: context.muted, fontSize: 13)),
                           ]),
                       ]),
                 ),
@@ -371,9 +371,9 @@ class _ListingScreenState extends State<ListingScreen> {
                   padding: EdgeInsets.fromLTRB(0, 24, 0, 8)),
               Text(l.area),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                   'The exact address is shared once your host accepts the booking.',
-                  style: TextStyle(color: Brand.muted, fontSize: 13)),
+                  style: TextStyle(color: context.muted, fontSize: 13)),
               TextButton.icon(
                 onPressed: () => openUrl(context,
                     'https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}',
@@ -496,7 +496,7 @@ class _ListingSkeleton extends StatelessWidget {
         body: SkeletonList(padding: EdgeInsets.zero, children: [
           SkeletonBox(
               height: 300 + MediaQuery.paddingOf(context).top, radius: 0),
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(16),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -635,7 +635,7 @@ class _GuestPickerSheetState extends State<_GuestPickerSheet> {
           ),
           const SizedBox(height: 12),
           Text('This place has a max of ${plural(widget.maxGuests, 'guest')} (not counting infants).',
-              style: const TextStyle(color: Brand.muted, fontSize: 12)),
+              style: TextStyle(color: context.muted, fontSize: 12)),
           const SizedBox(height: 12),
           FilledButton(
             onPressed: () {
@@ -679,7 +679,7 @@ class _Row extends StatelessWidget {
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
             Text(sub,
-                style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                style: TextStyle(color: context.muted, fontSize: 12)),
           ]),
         ),
         IconButton.outlined(
@@ -755,7 +755,7 @@ class ReviewTile extends StatelessWidget {
                     Text(
                         r.createdAt != null ? dayMonthYear(r.createdAt!) : '',
                         style:
-                            const TextStyle(color: Brand.muted, fontSize: 12)),
+                            TextStyle(color: context.muted, fontSize: 12)),
                   ]),
             ),
             RatingStars(r.rating),
@@ -767,7 +767,7 @@ class ReviewTile extends StatelessWidget {
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                  color: Brand.shell,
+                  color: context.shell,
                   borderRadius: BorderRadius.circular(10)),
               child: Text('Host replied: ${r.hostReply}',
                   style: const TextStyle(fontSize: 13)),

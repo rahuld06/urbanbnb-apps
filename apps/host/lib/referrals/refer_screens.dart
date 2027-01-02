@@ -81,7 +81,7 @@ List<Widget> referAndEarn(BuildContext context, Map d) {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Your referral code', style: TextStyle(color: Brand.muted)),
+            Text('Your referral code', style: TextStyle(color: context.muted)),
             Row(children: [
               Expanded(
                 child: Text(code, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
@@ -125,7 +125,7 @@ List<Widget> referAndEarn(BuildContext context, Map d) {
     StatTile(label: 'Total earned', value: rupees(d['total_earned_inr'])),
     const SectionTitle('Hosts you referred', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
     if (referrals.isEmpty)
-      const Text('Nobody has signed up with your code yet.', style: TextStyle(color: Brand.muted)),
+      Text('Nobody has signed up with your code yet.', style: TextStyle(color: context.muted)),
     for (final r in referrals)
       Card(
         margin: const EdgeInsets.only(bottom: 8),

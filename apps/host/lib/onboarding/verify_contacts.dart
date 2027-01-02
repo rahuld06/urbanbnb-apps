@@ -24,7 +24,7 @@ class VerifyContactsCard extends StatelessWidget {
     final needPhone = missing.any((m) => m.contains('mobile'));
     final needEmail = missing.any((m) => m.contains('email'));
     return Card(
-      color: Brand.vaultWash,
+      color: context.vaultWash,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

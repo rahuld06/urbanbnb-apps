@@ -376,10 +376,10 @@ class _CalendarSyncScreenState extends State<CalendarSyncScreen> {
             : RefreshIndicator(
                 onRefresh: reload,
                 child: ListView(padding: const EdgeInsets.all(16), children: [
-                  const Text(
+                  Text(
                     'Keep UrbanBnB and other sites in step. Paste each site\'s calendar link here to block nights booked there, '
                     'and give them your UrbanBnB link so they block nights booked here.',
-                    style: TextStyle(color: Brand.muted),
+                    style: TextStyle(color: context.muted),
                   ),
                   const SizedBox(height: 12),
                   for (final l in listings)

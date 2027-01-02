@@ -38,9 +38,7 @@ flutter:
   assets:
     - assets/icon.png
     - assets/welcome-day.mp4
-    - assets/welcome-day.webp
     - assets/welcome-night.mp4
-    - assets/welcome-night.webp
 
 flutter_launcher_icons:
   android: true

@@ -35,9 +35,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
     final name = session.account?.host?.displayName ?? session.account?.name ?? '';
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Hello, ${name.split(' ').first}'),
+    return HillPage(
+      header: HillHeader(
+        title: 'Hello, ${name.split(' ').first}',
+        subtitle: 'Here is how your place is doing',
+        deep: true,
+        height: 140,
         actions: [
           IconButton(
             icon: Badge(
@@ -58,8 +61,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       body: AsyncView<_Today>(
         skeleton: const SkeletonList(children: [
-          SkeletonStatGrid(padding: EdgeInsets.only(top: 8)),
-          Card(margin: EdgeInsets.only(top: 12), child: SkeletonTile(leading: 24)),
+          Card(child: Padding(padding: EdgeInsets.all(18), child: _MoneySkeleton())),
+          Card(
+            margin: EdgeInsets.only(top: 14),
+            child: Column(children: [SkeletonTile(leading: 40), Divider(height: 1), SkeletonTile(leading: 40)]),
+          ),
           // As tall as the "All bookings" button beside the real title.
           Padding(
             padding: EdgeInsets.fromLTRB(0, 24, 0, 8),
@@ -84,55 +90,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           return RefreshIndicator(
             onRefresh: reload,
-            child: ListView(padding: const EdgeInsets.all(16), children: [
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
               const AddPhoneCard(),
               if (d['can_receive_payouts'] != true)
                 Card(
-                  color: Brand.vaultWash,
+                  color: context.vaultWash,
                   child: ListTile(
-                    leading: const Icon(Icons.warning_amber_rounded, color: Brand.vault),
+                    leading: Icon(Icons.warning_amber_rounded, color: context.vault),
                     title: const Text('Add and verify your payout account'),
                     subtitle: const Text('Needed before listings can go live and before we can pay you.'),
                     onTap: () => widget.onOpenTab(4),
                   ),
                 ),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.55,
-                padding: const EdgeInsets.only(top: 8),
-                children: [
-                  StatTile(label: 'Held in escrow', value: money((d['in_escrow_minor'] as num?)?.toInt() ?? 0),
-                      hint: plural((d['upcoming_payouts'] as num?)?.toInt() ?? 0, 'stay'), icon: Icons.lock_clock_outlined),
-                  StatTile(label: 'Paid this year', value: money((d['released_ytd_minor'] as num?)?.toInt() ?? 0),
-                      icon: Icons.payments_outlined),
-                  StatTile(
-                    label: 'Next payout',
-                    value: next == null ? '—' : money((next['amount_minor'] as num).toInt()),
-                    hint: next == null ? null : dateTime(DateTime.parse('${next['eligible_at']}').toLocal()),
-                    icon: Icons.schedule_rounded,
-                  ),
-                  StatTile(
-                    label: 'Listings live',
-                    value: '${listings['approved'] ?? 0}',
-                    hint: '${listings['pending'] ?? 0} in review · ${listings['draft'] ?? 0} drafts',
-                    icon: Icons.home_work_outlined,
-                  ),
-                ],
-              ),
-              Card(
-                margin: const EdgeInsets.only(top: 12),
-                child: ListTile(
-                  leading: const Icon(Icons.card_giftcard_rounded, color: Brand.greenDeep),
-                  title: const Text('Refer a Host'),
-                  subtitle: const Text('Share your code and earn for each new host'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferHostScreen())),
-                ),
-              ),
+              _MoneyCard(d, next),
+              MenuGroup(margin: const EdgeInsets.only(top: 14), children: [
+                MenuRow(Icons.home_work_outlined, '${plural((listings['approved'] as num?)?.toInt() ?? 0, 'listing')} live',
+                    subtitle: '${listings['pending'] ?? 0} in review · ${listings['draft'] ?? 0} drafts',
+                    onTap: () => widget.onOpenTab(2)),
+                MenuRow(Icons.card_giftcard_rounded, 'Refer a Host',
+                    subtitle: 'Share your code and earn for each new host',
+                    tone: IconTone.clay,
+                    onTap: () =>
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferHostScreen()))),
+              ]),
               SectionTitle(
                 t.requests.isEmpty ? 'No requests waiting' : 'Requests to answer (${t.requests.length})',
                 padding: const EdgeInsets.fromLTRB(0, 24, 0, 8),
@@ -162,6 +142,77 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
+}
+
+/// The next payout, with what is held and what has been paid under it.
+class _MoneyCard extends StatelessWidget {
+  const _MoneyCard(this.d, this.next);
+  final Map<String, dynamic> d;
+  final Map? next;
+
+  int _minor(String key) => (d[key] as num?)?.toInt() ?? 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final quiet = TextStyle(color: context.muted, fontSize: 13);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Next payout', style: quiet),
+          const SizedBox(height: 2),
+          if (next == null)
+            const Text('Nothing due yet', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))
+          else ...[
+            Text(money((next!['amount_minor'] as num).toInt()),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontSize: 32,
+                    height: 1.15,
+                    letterSpacing: -0.8,
+                    fontWeight: FontWeight.w800)),
+            Text(dateTime(DateTime.parse('${next!['eligible_at']}').toLocal()), style: quiet),
+          ],
+          const Divider(height: 28),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final (label, value, hint, colour) in [
+              ('Held', _minor('in_escrow_minor'), plural(_minor('upcoming_payouts'), 'stay'), context.vault),
+              ('Paid this year', _minor('released_ytd_minor'), null, Brand.green),
+            ])
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Icon(Icons.circle, size: 9, color: colour),
+                    const SizedBox(width: 6),
+                    Flexible(child: Text(label, style: quiet)),
+                  ]),
+                  Text(money(value), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                  if (hint != null) Text(hint, style: quiet),
+                ]),
+              ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The same shape as [_MoneyCard], shown while it loads.
+class _MoneySkeleton extends StatelessWidget {
+  const _MoneySkeleton();
+
+  @override
+  Widget build(BuildContext context) => const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SkeletonText(width: 80, size: 13),
+        SkeletonText(width: 150, size: 32),
+        SkeletonText(width: 110, size: 13),
+        SizedBox(height: 28),
+        Row(children: [
+          Expanded(child: SkeletonText(width: 80, size: 17)),
+          Expanded(child: SkeletonText(width: 80, size: 17)),
+        ]),
+        SkeletonText(width: 50, size: 13),
+      ]);
 }
 
 class _Today {

@@ -14,74 +14,65 @@ class ProfileScreen extends StatelessWidget {
 
     void go(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
-      body: ListView(children: [
+    return HillPage(
+      header: a == null
+          ? HillHeader(title: 'Your UrbanBnB')
+          : HillHeader(
+              title: a.name,
+              subtitle: a.needsEmail ? 'Add your email' : a.email,
+              leading: Avatar(url: a.avatarUrl, initials: a.initials, size: 60),
+              height: 150,
+              y: 0.4,
+              actions: [
+                IconButton(
+                  tooltip: 'Edit your details',
+                  onPressed: () => go(EditProfileScreen()),
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              ],
+            ),
+      body: ListView(padding: const EdgeInsets.only(top: 4, bottom: 16), children: [
         if (a == null)
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Your UrbanBnB', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              const Text('Sign in to book stays, message hosts and keep your trips in one place.',
-                  style: TextStyle(color: Brand.muted)),
+              const Text('Sign in to book stays, message hosts and keep your trips in one place.'),
               const SizedBox(height: 16),
               FilledButton(onPressed: () => requireSignIn(context), child: const Text('Sign in or create an account')),
             ]),
           )
         else ...[
           const VerifyEmailBanner(),
-          ListTile(
-            contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            leading: Avatar(url: a.avatarUrl, initials: a.initials, size: 56),
-            title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-            subtitle: Text(a.needsEmail ? 'Add your email' : a.email),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => go(const EditProfileScreen()),
-          ),
-          const Divider(),
-          ListTile(
-            leading: Badge(
-              isLabelVisible: a.unreadNotifications > 0,
-              label: Text('${a.unreadNotifications}'),
-              child: const Icon(Icons.notifications_none_rounded),
-            ),
-            title: const Text('Notifications'),
-            onTap: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => NotificationsScreen(
-                    onOpenBooking: (c, ref) =>
-                        Navigator.push(c, MaterialPageRoute(builder: (_) => TripScreen(reference: ref))),
+          const SizedBox(height: 8),
+          MenuGroup(title: 'Account', children: [
+            MenuRow(
+              Icons.notifications_none_rounded,
+              'Notifications',
+              badge: a.unreadNotifications,
+              onTap: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => NotificationsScreen(
+                      onOpenBooking: (c, ref) =>
+                          Navigator.push(c, MaterialPageRoute(builder: (_) => TripScreen(reference: ref))),
+                    ),
                   ),
-                ),
-              );
-              session.refreshAccount(silent: true);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.lock_outline_rounded),
-            title: const Text('Change password'),
-            onTap: () => go(const ChangePasswordScreen()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.mail_outline_rounded),
-            title: const Text('Email preferences'),
-            onTap: () => go(const EmailPreferencesScreen()),
-          ),
+                );
+                session.refreshAccount(silent: true);
+              },
+            ),
+            MenuRow(Icons.lock_outline_rounded, 'Change password', onTap: () => go(ChangePasswordScreen())),
+            MenuRow(Icons.mail_outline_rounded, 'Email preferences', onTap: () => go(EmailPreferencesScreen())),
+          ]),
         ],
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.help_outline_rounded),
-          title: const Text('Help and support'),
-          onTap: () => go(const HelpScreen()),
-        ),
-        const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: SupportEmailCard()),
-        ListTile(
-          leading: const Icon(Icons.home_work_outlined),
-          title: Text(a?.isHost == true ? 'Switch to hosting' : 'Become a host'),
-          subtitle: const Text('Manage your place in the UrbanBnB Host app'),
+        MenuGroup(title: 'Help', children: [
+          MenuRow(Icons.help_outline_rounded, 'Help and support',
+              tone: IconTone.pine, onTap: () => go(HelpScreen())),
+        ]),
+        Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 16), child: SupportEmailCard()),
+        _HostBand(
+          title: a?.isHost == true ? 'Switch to hosting' : 'Have a place in the hills?',
           onTap: () => showModalBottomSheet(
             context: context,
             builder: (c) => SafeArea(
@@ -104,28 +95,62 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
         ),
-        if (a != null) ...[
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.logout_rounded),
-            title: const Text('Sign out'),
-            onTap: () async {
+        if (a != null)
+          MenuGroup(children: [
+            MenuRow(Icons.logout_rounded, 'Sign out', tone: IconTone.pine, onTap: () async {
               await SocialAuth.signOut();
               await session.logout();
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.no_accounts_outlined, color: Brand.danger),
-            title: const Text('Close account', style: TextStyle(color: Brand.danger)),
-            onTap: () => go(const DeactivateAccountScreen()),
-          ),
-        ],
-        const Padding(
-          padding: EdgeInsets.all(24),
+            }),
+            MenuRow(Icons.no_accounts_outlined, 'Close account',
+                tone: IconTone.danger, onTap: () => go(DeactivateAccountScreen())),
+          ]),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           child: Text('UrbanBnB · Homestays across Northeast India', textAlign: TextAlign.center,
-              style: TextStyle(color: Brand.muted, fontSize: 12)),
+              style: TextStyle(color: context.muted, fontSize: 12)),
         ),
       ]),
     );
   }
+}
+
+/// Invites guests to host, over the hill scene.
+class _HostBand extends StatelessWidget {
+  const _HostBand({required this.title, required this.onTap});
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Material(
+          color: Brand.forest,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(children: [
+              Positioned(right: 0, top: 0, bottom: 0, width: 150, child: HillScene(y: 0.72)),
+              const Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: 151,
+                child: DecoratedBox(
+                    decoration:
+                        BoxDecoration(gradient: LinearGradient(colors: [Brand.forest, Color(0x000E3626)]))),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 130, 20),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title,
+                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                  const Text('Host it with the UrbanBnB Host app',
+                      style: TextStyle(color: Colors.white70, fontSize: 13)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      );
 }

@@ -20,7 +20,7 @@ class SupportEmailCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Email support', style: TextStyle(color: Brand.muted, fontSize: 13)),
+          Text('Email support', style: TextStyle(color: context.muted, fontSize: 13)),
           const SizedBox(height: 2),
           Text(email, style: const TextStyle(fontWeight: FontWeight.w700)),
           Wrap(spacing: 4, children: [

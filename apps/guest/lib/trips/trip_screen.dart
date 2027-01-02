@@ -125,10 +125,13 @@ class _TripScreenState extends State<TripScreen> {
                 AspectRatio(aspectRatio: 16 / 9, child: NetPhoto(l.coverUrl, radius: 16)),
                 const SizedBox(height: 12),
                 Text(l.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                if (b.hostName != null) Text('Hosted by ${b.hostName}', style: const TextStyle(color: Brand.muted)),
+                if (b.hostName != null) Text('Hosted by ${b.hostName}', style: TextStyle(color: context.muted)),
               ],
               const SizedBox(height: 10),
-              StatusChip(bookingStatusLabel(b.status), tone: toneForBooking(b.status)),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: StatusChip(bookingStatusLabel(b.status), tone: toneForBooking(b.status)),
+              ),
               const SizedBox(height: 8),
               _statusExplainer(b),
               const Divider(height: 28),
@@ -137,7 +140,7 @@ class _TripScreenState extends State<TripScreen> {
               InfoRow('Guests', plural(b.guests, 'guest')),
               if (b.address != null) ...[
                 const SizedBox(height: 8),
-                const Text('Address', style: TextStyle(color: Brand.muted)),
+                Text('Address', style: TextStyle(color: context.muted)),
                 Text(b.address!, style: const TextStyle(fontWeight: FontWeight.w600)),
                 if (b.directionsUrl != null)
                   TextButton.icon(
@@ -271,7 +274,7 @@ class _TripScreenState extends State<TripScreen> {
               if (b.cancellationReason != null && b.isCancelled)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text('Reason: ${b.cancellationReason}', style: const TextStyle(color: Brand.muted)),
+                  child: Text('Reason: ${b.cancellationReason}', style: TextStyle(color: context.muted)),
                 ),
               const SizedBox(height: 24),
             ]),
@@ -297,7 +300,7 @@ class _TripScreenState extends State<TripScreen> {
       'cancelled' => 'This booking was cancelled. Any payment is being refunded.',
       _ => '',
     };
-    return text.isEmpty ? const SizedBox.shrink() : Text(text, style: const TextStyle(color: Brand.body));
+    return text.isEmpty ? const SizedBox.shrink() : Text(text, style: TextStyle(color: context.muted));
   }
 }
 
@@ -423,11 +426,11 @@ class _DisputeScreenState extends State<DisputeScreen> {
       body: ListView(padding: const EdgeInsets.all(20), children: [
         Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Brand.vaultWash, borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: context.vaultWash, borderRadius: BorderRadius.circular(14)),
           child: Text(
             'Reporting a problem within ${context.watch<Session>().problemReportHours} hours of check-in puts the payment on hold. '
             'Our team reviews the evidence from both sides and decides what is fair.',
-            style: const TextStyle(color: Brand.vault),
+            style: TextStyle(color: context.vault),
           ),
         ),
         const SizedBox(height: 16),

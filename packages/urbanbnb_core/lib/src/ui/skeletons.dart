@@ -162,7 +162,7 @@ class SkeletonTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Padding(padding: padding, child: const SkeletonText(width: 170, size: 16, lineHeight: 1.5));
+      Padding(padding: padding, child: const SkeletonText(width: 170, size: 19, lineHeight: 1.5));
 }
 
 /// Like InfoRow.

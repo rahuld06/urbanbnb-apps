@@ -49,7 +49,14 @@ class _Gate extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
     if (!session.ready) {
-      return Scaffold(body: Center(child: Image.asset('assets/logo.png', package: 'urbanbnb_core', width: 200)));
+      return Scaffold(
+        body: Stack(fit: StackFit.expand, children: [
+          HillScene(),
+          Align(
+              alignment: const Alignment(0, -0.6),
+              child: Image.asset('assets/logo.png', package: 'urbanbnb_core', width: 200)),
+        ]),
+      );
     }
     if (!session.signedIn) {
       return LoginScreen(

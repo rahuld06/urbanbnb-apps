@@ -127,10 +127,10 @@ class _LegalDetailsScreenState extends State<LegalDetailsScreen> {
             ]);
           }
           return ListView(padding: const EdgeInsets.all(20), children: [
-            const Text(
+            Text(
                 'We need these by law to pay you and to deduct the right tax. They are kept private and only '
                 'our verification team sees them.',
-                style: TextStyle(color: Brand.muted)),
+                style: TextStyle(color: context.muted)),
             const SectionTitle('You', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
             _field(_legalName, 'Full name as on your PAN card', 'legal_name'),
             InkWell(
@@ -197,8 +197,8 @@ class _LegalDetailsScreenState extends State<LegalDetailsScreen> {
                         ? 'Saved (ends ${d['id_number_last4']}). Leave empty to keep it.'
                         : 'As printed on the ID. Kept encrypted.'),
             const SectionTitle('Property address and location', padding: EdgeInsets.fromLTRB(0, 8, 0, 8)),
-            const Text('The homestay you will list. If you have more than one, use the main one.',
-                style: TextStyle(color: Brand.muted)),
+            Text('The homestay you will list. If you have more than one, use the main one.',
+                style: TextStyle(color: context.muted)),
             const SizedBox(height: 8),
             _field(_propLine1, 'House or building', 'property_address_line1'),
             _field(_propLocality, 'Street and locality', 'property_locality'),
@@ -238,15 +238,15 @@ class _LegalDetailsScreenState extends State<LegalDetailsScreen> {
                         label: const Text('Check on Google Maps'),
                       ),
                   ]),
-                  const Text('Not at the property? Set the pin on the map at urbanbnb.in/host/legal-details instead.',
-                      style: TextStyle(color: Brand.muted, fontSize: 12)),
+                  Text('Not at the property? Set the pin on the map at urbanbnb.in/host/legal-details instead.',
+                      style: TextStyle(color: context.muted, fontSize: 12)),
                 ]),
               ),
             ),
             const SectionTitle('Host agreement', padding: EdgeInsets.fromLTRB(0, 8, 0, 8)),
             if (accepted)
               Text('Accepted on ${dateTime(DateTime.parse('${d['agreement_accepted_at']}').toLocal())}.',
-                  style: const TextStyle(color: Brand.muted))
+                  style: TextStyle(color: context.muted))
             else ...[
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
