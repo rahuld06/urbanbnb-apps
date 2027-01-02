@@ -5,6 +5,7 @@ import 'package:urbanbnb_core/urbanbnb_core.dart';
 import 'firebase_options.dart';
 import 'shell.dart';
 import 'state/wishlist.dart';
+import 'welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,8 +26,15 @@ Future<void> main() async {
   wishlist.load();
 }
 
-class GuestApp extends StatelessWidget {
+class GuestApp extends StatefulWidget {
   const GuestApp({super.key});
+
+  @override
+  State<GuestApp> createState() => _GuestAppState();
+}
+
+class _GuestAppState extends State<GuestApp> {
+  bool _welcomed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -38,18 +46,12 @@ class GuestApp extends StatelessWidget {
       navigatorKey: pushNavigatorKey,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
-      home: ready ? const GuestShell() : const _Splash(),
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: ready && _welcomed
+            ? const GuestShell()
+            : WelcomeScreen(onDone: () => setState(() => _welcomed = true)),
+      ),
     );
   }
-}
-
-class _Splash extends StatelessWidget {
-  const _Splash();
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        body: Center(
-          child: Image.asset('assets/logo.png', package: 'urbanbnb_core', width: 200),
-        ),
-      );
 }
